@@ -8,6 +8,10 @@ const FidelitySystemPage = lazy(() =>
   import("./pages/FidelitySystemPage").then((m) => ({ default: m.FidelitySystemPage })),
 );
 
+const ReadingPage = lazy(() =>
+  import("./pages/ReadingPage").then((m) => ({ default: m.ReadingPage })),
+);
+
 function SystemRouteFallback() {
   return (
     <div className="flex min-h-[50vh] items-center justify-center font-mono text-[10px] text-muted" aria-busy="true">
@@ -36,6 +40,14 @@ function AppMain() {
           element={
             <Suspense fallback={<SystemRouteFallback />}>
               <FidelitySystemPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/reading"
+          element={
+            <Suspense fallback={<SystemRouteFallback />}>
+              <ReadingPage />
             </Suspense>
           }
         />

@@ -9,12 +9,24 @@ A simple, editorial tarot reference app built with React, TypeScript, Tailwind, 
 - open a card into its own dedicated page
 - view the local scan image
 - switch between upright and reversed meanings
+- deal a reading: three spreads (The Draw 1, The Journey 3, The House 5), cover-to-face flips,
+  optional reversals, and a permalink per deal
+
+## Deploy
+
+Production is a Vercel project named `tarot`, connected to this GitHub repo. Pushing `main`
+deploys it; there is no local `vercel` link and no CLI deploy in the workflow.
+
+- URL: https://tarot.coltonbatts.com
+- Vercel project URL: https://vercel.com/coltons-projects-536a670d/tarot
 
 ## Architecture
 
 - `src/data/cards.json` is the runtime dataset (full upright / reversed / description / symbolism from the legacy generator); `src/lib/tarot/normalize.ts` loads and normalizes it into `TarotCard` (components do not import JSON directly). `tarot_dataset_simple.json` at the repo root is only an optional schema stub with placeholder copy—not used by the app unless you wire it back in
 - `public/card-images/` holds face scans as `/card-images/{slug}.jpg`, plus `back.jpg` used as an image fallback when a face file is missing
-- `src/pages/` holds the library page and the dedicated card page
+- `src/pages/` holds the library page, the dedicated card page, and the reading table
+- `src/lib/deck/` holds the deal: `shuffle.ts` (seeded LCG + Fisher–Yates), `reading.ts` (seed
+  coercion, the deal, the URL query), `spreads.ts` (the three spreads and their positions)
 - `src/components/` contains the small presentational pieces
 
 ## Run it

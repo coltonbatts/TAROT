@@ -55,7 +55,42 @@ body {
   background: var(--panel);
 }
 
+/* Reading table: cover flips to face. The cover is the card back, the face is the scan. */
+.flip-scene {
+  perspective: 1000px;
+}
+
+.flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 820ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card.is-face {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.flip-face-a {
+  transform: rotateY(0deg);
+}
+
+.flip-face-b {
+  transform: rotateY(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .flip-card {
+    transition: none;
+  }
+
   .animate-fade-up {
     animation: none;
   }

@@ -218,6 +218,12 @@ export function LibraryPage() {
               className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border-t border-line/60 py-5"
             >
               <Link
+                to="/reading"
+                className="font-mono text-sm text-muted transition duration-300 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+              >
+                Reading
+              </Link>
+              <Link
                 to="/compare"
                 className="font-mono text-sm text-muted transition duration-300 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
               >
