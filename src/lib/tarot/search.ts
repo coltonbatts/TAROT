@@ -1,6 +1,8 @@
 import type { TarotCard, TarotCategory } from "./types";
 
-function searchHaystack(card: TarotCard): string {
+const haystackCache = new WeakMap<TarotCard, string>();
+
+function buildSearchHaystack(card: TarotCard): string {
   const sym = card.symbolismDetail;
   const symbolismExtra = sym
     ? [sym.objects.join(" "), sym.colors.join(" "), sym.direction].filter(Boolean).join(" ")
@@ -88,6 +90,15 @@ function searchHaystack(card: TarotCard): string {
     .toLowerCase();
 }
 
+function searchHaystack(card: TarotCard): string {
+  let cached = haystackCache.get(card);
+  if (cached === undefined) {
+    cached = buildSearchHaystack(card);
+    haystackCache.set(card, cached);
+  }
+  return cached;
+}
+
 export function matchesSearch(card: TarotCard, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -99,9 +110,10 @@ export function filterCards(
   category: TarotCategory,
   query: string,
 ): TarotCard[] {
+  const trimmed = query.trim();
   return cardsToFilter.filter((card) => {
     const categoryMatch = category === "all" || getCardCategory(card) === category;
-    const searchMatch = query.trim() ? matchesSearch(card, query) : true;
+    const searchMatch = trimmed ? matchesSearch(card, trimmed) : true;
     return categoryMatch && searchMatch;
   });
 }

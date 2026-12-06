@@ -8,6 +8,7 @@ const DRAG_THRESHOLD_PX = 14;
 
 type CardStageProps = {
   src: string;
+  highResSrc?: string;
   alt: string;
   orientation: TarotOrientation;
   metaLine: string;
@@ -18,6 +19,7 @@ type CardStageProps = {
 
 export function CardStage({
   src,
+  highResSrc,
   alt,
   orientation,
   metaLine,
@@ -233,6 +235,7 @@ export function CardStage({
                 <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-br from-white/[0.07] via-transparent to-transparent" />
                 <TarotCardImage
                   src={src}
+                  highResSrc={highResSrc}
                   alt={interactive ? "" : alt}
                   className="relative z-[1] h-full w-full object-contain object-center contrast-[1.04]"
                   loading="eager"

@@ -1,15 +1,8 @@
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo } from "react";
 import { Link } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
-import type { TarotCard } from "../lib/tarot";
+import { formatCardMetaShort, type TarotCard } from "../lib/tarot";
 import { tarotCardThumbnailPath } from "../lib/tarot/thumbnailPath";
 import { TarotCardImage } from "./TarotCardImage";
-
-function hashSlug(slug: string) {
-  let h = 0;
-  for (let i = 0; i < slug.length; i++) h = Math.imul(h, 31) + slug.charCodeAt(i);
-  return h | 0;
-}
 
 export type DeckCardProps = {
   card: TarotCard;
@@ -30,112 +23,76 @@ export const DeckCard = memo(function DeckCard({
   selected = false,
   onToggleCompare,
 }: DeckCardProps) {
-  const systemReduced = useReducedMotion();
-  const reduceMotion = Boolean(systemReduced) || reducedMotionPref;
-
-  const jitter = useMemo(() => {
-    const h = hashSlug(card.slug);
-    return {
-      rotateZ: (((h % 23) - 11) * 0.28) / 10,
-      y: ((h >> 5) % 5) * 0.35,
-    };
-  }, [card.slug]);
-
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-
-  const onPointerMove = useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (reduceMotion) return;
-      const t = event.currentTarget;
-      const r = t.getBoundingClientRect();
-      const px = ((event.clientX - r.left) / r.width - 0.5) * 2;
-      const py = ((event.clientY - r.top) / r.height - 0.5) * 2;
-      setTilt({ rx: py * -4.5, ry: px * 5.5 });
-    },
-    [reduceMotion],
-  );
-
-  const onPointerLeave = useCallback(() => {
-    setTilt({ rx: 0, ry: 0 });
-  }, []);
-
-  const staggerDelay = Math.min(index * 0.011, 0.72);
+  const staggerMs = Math.min(index * 12, 320);
   const to = {
     pathname: `/cards/${card.slug}`,
     search: search ? `?${search}` : "",
   } as const;
 
-  const shellClass =
-    "group relative block w-full min-w-0 max-w-full touch-manipulation outline-none focus-visible:ring-1 focus-visible:ring-line-strong focus-visible:ring-offset-2 focus-visible:ring-offset-void";
+  const shellClass = [
+    "group relative flex w-full min-w-0 flex-col text-left touch-manipulation outline-none",
+    "focus-visible:ring-1 focus-visible:ring-ochre/80 focus-visible:ring-offset-2 focus-visible:ring-offset-void",
+    reducedMotionPref ? "" : "animate-card-in",
+  ].join(" ");
 
   const frame = (
-    <motion.div
-      className="origin-center"
-      initial={reduceMotion ? false : { opacity: 0, y: 12, scale: 0.92 }}
-      animate={{ opacity: 1, y: jitter.y, scale: 1 }}
-      transition={
-        reduceMotion
-          ? { duration: 0 }
-          : {
-              delay: staggerDelay,
-              duration: 0.5,
-              ease: [0.22, 1, 0.36, 1],
-            }
-      }
-      whileHover={
-        reduceMotion || compareMode
-          ? undefined
-          : {
-              y: jitter.y - 5,
-              scale: 1.045,
-              transition: { type: "spring", stiffness: 420, damping: 32 },
-            }
-      }
-      whileTap={reduceMotion || compareMode ? undefined : { scale: 0.96 }}
-    >
-      <motion.div
+    <>
+      <div
         className={[
-          "w-full max-w-full transition-[filter] duration-300",
-          compareMode ? "" : "group-hover:drop-shadow-[0_14px_32px_rgba(0,0,0,0.75)]",
+          "relative aspect-[2/3] w-full overflow-hidden border bg-panel transition-all duration-300 ease-out",
+          selected
+            ? "border-ochre ring-1 ring-ochre/70 shadow-[0_12px_32px_rgba(0,0,0,0.75)]"
+            : "border-line/70 group-hover:border-line-strong",
+          !reducedMotionPref && !compareMode
+            ? "group-hover:-translate-y-1.5 group-hover:shadow-[0_18px_38px_rgba(0,0,0,0.85)]"
+            : "",
         ].join(" ")}
-        onPointerMove={compareMode ? undefined : onPointerMove}
-        onPointerLeave={compareMode ? undefined : onPointerLeave}
-        animate={{
-          rotateX: compareMode ? 0 : tilt.rx,
-          rotateY: compareMode ? 0 : tilt.ry,
-          rotateZ: compareMode ? 0 : jitter.rotateZ,
-        }}
-        transition={{ type: "spring", stiffness: 280, damping: 26 }}
-        style={{ transformStyle: "preserve-3d" }}
       >
-        <div
-          className={[
-            "aspect-[2/3] w-full max-w-full overflow-hidden rounded-none bg-void ring-1 ring-transparent",
-            selected ? "ring-line-strong ring-offset-2 ring-offset-void" : "",
-          ].join(" ")}
-        >
-          <TarotCardImage
-            src={tarotCardThumbnailPath(card.imagePath)}
-            highResSrc={card.imagePath}
-            alt=""
-            className="h-full w-full max-h-full max-w-full object-contain object-center"
-            loading="lazy"
-          />
-        </div>
-      </motion.div>
-    </motion.div>
+        <TarotCardImage
+          src={tarotCardThumbnailPath(card.imagePath)}
+          highResSrc={card.imagePath}
+          alt=""
+          className="h-full w-full object-contain object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          loading="lazy"
+        />
+
+        {compareMode ? (
+          <span
+            aria-hidden
+            className={[
+              "absolute right-2 top-2 flex h-6 w-6 items-center justify-center border font-mono text-[11px] transition-colors",
+              selected
+                ? "border-ochre bg-ochre text-void font-semibold"
+                : "border-line-strong bg-void/80 text-muted group-hover:border-bone/60",
+            ].join(" ")}
+          >
+            {selected ? "✓" : "+"}
+          </span>
+        ) : null}
+      </div>
+
+      <div className="mt-2.5 px-0.5">
+        <p className="truncate font-display text-[13px] font-medium leading-snug text-bone/90 transition-colors group-hover:text-bone">
+          {card.name}
+        </p>
+        <p className="mt-0.5 truncate font-mono text-[9px] uppercase tracking-wider text-faint">
+          {formatCardMetaShort(card)}
+        </p>
+      </div>
+    </>
   );
+
+  const animStyle = reducedMotionPref ? undefined : { animationDelay: `${staggerMs}ms` };
 
   if (compareMode) {
     return (
       <button
         type="button"
         aria-pressed={selected}
-        aria-label={selected ? `${card.name}, selected` : `${card.name}, not selected`}
-        title={card.name}
+        aria-label={selected ? `${card.name}, selected for compare` : `${card.name}, select for compare`}
         onClick={() => onToggleCompare?.(card.slug)}
         className={shellClass}
-        style={{ perspective: 640 }}
+        style={animStyle}
       >
         {frame}
       </button>
@@ -143,7 +100,7 @@ export const DeckCard = memo(function DeckCard({
   }
 
   return (
-    <Link to={to} aria-label={card.name} title={card.name} className={shellClass} style={{ perspective: 640 }}>
+    <Link to={to} aria-label={card.name} className={shellClass} style={animStyle}>
       {frame}
     </Link>
   );

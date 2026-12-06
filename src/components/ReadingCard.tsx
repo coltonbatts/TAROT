@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { TAROT_CARD_IMAGE_FALLBACK, type TarotCard, type TarotOrientation } from "../lib/tarot";
 import { tarotCardThumbnailPath } from "../lib/tarot/thumbnailPath";
@@ -13,8 +12,8 @@ export type ReadingCardProps = {
   keywords: string[];
   reading: string;
   reducedMotion: boolean;
-  /** Driven from outside by "Reveal all" / "Cover all". */
-  revealed: boolean;
+  isFace: boolean;
+  onToggle: () => void;
 };
 
 export function ReadingCard({
@@ -26,25 +25,22 @@ export function ReadingCard({
   keywords,
   reading,
   reducedMotion,
-  revealed,
+  isFace,
+  onToggle,
 }: ReadingCardProps) {
-  const [open, setOpen] = useState(revealed);
-
-  useEffect(() => {
-    setOpen(revealed);
-  }, [revealed]);
-
-  const isFace = open;
   const reversed = orientation === "reversed";
   const cover = tarotCardThumbnailPath(TAROT_CARD_IMAGE_FALLBACK);
+  const entryHref = reversed
+    ? `/cards/${card.slug}?orientation=reversed`
+    : `/cards/${card.slug}`;
 
   return (
-    <article className="min-w-0">
-      <header className="mb-4 flex min-h-[5.5rem] flex-col justify-end border-b border-line pb-3">
-        <p className="font-mono text-[10px] uppercase tracking-archive text-faint">
+    <article className="flex min-w-0 flex-col">
+      <header className="mb-4 flex min-h-[5.25rem] flex-col justify-end border-b border-line pb-3">
+        <p className="font-mono text-[10px] uppercase tracking-archive text-ochre/85">
           {String(ordinal).padStart(2, "0")} · {label}
         </p>
-        <p className="mt-1.5 text-sm italic leading-snug text-muted">{question}</p>
+        <p className="mt-1.5 font-body text-sm italic leading-snug text-muted">{question}</p>
       </header>
 
       <div
@@ -55,14 +51,14 @@ export function ReadingCard({
       >
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={onToggle}
           aria-expanded={isFace}
           aria-label={
             isFace
-              ? `${card.name}${reversed ? ", reversed" : ""} — cover`
-              : `${label}: reveal the card`
+              ? `${card.name}${reversed ? ", reversed" : ""} — turn face down`
+              : `${label}: reveal card`
           }
-          className="group block w-full cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong focus-visible:ring-offset-2 focus-visible:ring-offset-void"
+          className="group block w-full cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre focus-visible:ring-offset-2 focus-visible:ring-offset-void"
         >
           <div
             className={[
@@ -72,9 +68,10 @@ export function ReadingCard({
             ].join(" ")}
           >
             {/* Cover — the deck's back, face-down */}
-            <div className="flip-face flip-face-a bg-void ring-1 ring-line">
+            <div className="flip-face flip-face-a border border-line bg-panel shadow-[0_14px_34px_rgba(0,0,0,0.65)] transition-colors group-hover:border-ochre/60">
               <TarotCardImage
                 src={cover}
+                highResSrc={TAROT_CARD_IMAGE_FALLBACK}
                 alt=""
                 className="h-full w-full bg-void object-contain object-center"
                 loading="lazy"
@@ -82,7 +79,7 @@ export function ReadingCard({
             </div>
 
             {/* Face — the scan. Reversed cards are dealt upside down. */}
-            <div className="flip-face flip-face-b bg-void ring-1 ring-line-strong">
+            <div className="flip-face flip-face-b border border-line-strong bg-panel shadow-[0_18px_40px_rgba(0,0,0,0.8)]">
               <TarotCardImage
                 src={tarotCardThumbnailPath(card.imagePath)}
                 highResSrc={card.imagePath}
@@ -98,32 +95,38 @@ export function ReadingCard({
         </button>
       </div>
 
-      <div className="mt-5 min-h-[7.5rem]">
+      <div className="mt-5 min-h-[8rem]">
         {isFace ? (
-          <>
-            <h3 className="flex min-h-[3rem] items-start font-display text-xl leading-tight text-bone">
-              {card.name}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              <h3 className="font-display text-xl font-medium leading-tight text-bone">
+                {card.name}
+              </h3>
               {reversed ? (
-                <span className="ml-2 font-mono text-[10px] uppercase leading-none tracking-archive text-muted">
+                <span className="border border-blood/60 bg-blood/25 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-bone/90">
                   reversed
                 </span>
               ) : null}
-            </h3>
-            <p className="mt-2 font-mono text-[10px] uppercase leading-relaxed tracking-wider text-faint">
+            </div>
+            <p className="font-mono text-[10px] uppercase leading-relaxed tracking-wider text-ochre/85">
               {keywords.slice(0, 4).join(" · ")}
             </p>
-            <p className="text-balance mt-3 text-sm leading-relaxed text-muted">{reading}</p>
+            <p className="text-balance font-body text-sm leading-relaxed text-muted">{reading}</p>
             <Link
-              to={`/cards/${card.slug}`}
-              className="mt-3 inline-block font-mono text-[10px] uppercase tracking-archive text-muted underline decoration-line underline-offset-4 transition hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+              to={entryHref}
+              className="inline-flex items-center gap-1 pt-1 font-mono text-[10px] uppercase tracking-archive text-muted underline decoration-line underline-offset-4 transition hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
             >
-              Full entry
+              Full entry <span aria-hidden>→</span>
             </Link>
-          </>
+          </div>
         ) : (
-          <p className="font-mono text-[10px] uppercase tracking-archive text-faint">
-            Face down
-          </p>
+          <button
+            type="button"
+            onClick={onToggle}
+            className="font-mono text-[10px] uppercase tracking-archive text-faint transition hover:text-bone"
+          >
+            Tap card to reveal
+          </button>
         )}
       </div>
     </article>

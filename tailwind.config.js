@@ -4,28 +4,28 @@ export default {
   theme: {
     extend: {
       colors: {
-        void: "#000000",
-        panel: "#000000",
-        inset: "#000000",
+        void: "#050506",
+        panel: "#0c0c0f",
+        inset: "#141418",
         bone: {
-          DEFAULT: "#e2ddd4",
-          50: "#f0ebe3",
-          100: "#e2ddd4",
-          200: "#c9c2b6",
+          DEFAULT: "#e7e2d9",
+          50: "#f4f0e8",
+          100: "#e7e2d9",
+          200: "#cdc6b8",
         },
-        muted: "#8f8a82",
-        faint: "#524e48",
-        line: "rgba(226, 221, 212, 0.16)",
-        "line-strong": "rgba(226, 221, 212, 0.26)",
-        blood: "#5a1a1a",
-        ochre: "#7a6b48",
-        mist: "#4c4258",
+        muted: "#969087",
+        faint: "#6a645c",
+        line: "rgba(231, 226, 217, 0.13)",
+        "line-strong": "rgba(231, 226, 217, 0.26)",
+        blood: "#7a2222",
+        ochre: "#b39b6a",
+        mist: "#5e5170",
         charcoal: {
-          950: "#000000",
-          900: "#000000",
-          800: "#0a0a0a",
-          700: "#141414",
-          600: "#1f1f1f",
+          950: "#050506",
+          900: "#0c0c0f",
+          800: "#141418",
+          700: "#1d1d22",
+          600: "#292930",
         },
         smoke: {
           50: "#f4f2ed",
@@ -38,8 +38,6 @@ export default {
       fontFamily: {
         /** All-caps wordmark — sharp editorial serif */
         wordmark: ["Cinzel", "Georgia", "serif"],
-        "wordmark-playfair": ["Playfair Display", "Georgia", "serif"],
-        "wordmark-cormorant": ["Cormorant", "Georgia", "serif"],
         /** Soft, variable-heritage serif — titles, card names */
         display: ["Fraunces", "Georgia", "serif"],
         /** Transcript / longform — newsprint séance */
@@ -59,9 +57,14 @@ export default {
           from: { opacity: "0", transform: "translateY(8px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        "card-in": {
+          from: { opacity: "0", transform: "translateY(10px) scale(0.97)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
       },
       animation: {
-        "fade-up": "fade-up 640ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        "fade-up": "fade-up 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both",
+        "card-in": "card-in 420ms cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

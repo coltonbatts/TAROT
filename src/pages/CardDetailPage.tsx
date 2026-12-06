@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CardReferenceBody } from "../components/CardReferenceBody";
-import { getCardBySlug } from "../lib/tarot";
+import { getCardBySlug, tarotCards } from "../lib/tarot";
 
 export function CardDetailPage() {
   const { slug } = useParams();
@@ -12,30 +12,40 @@ export function CardDetailPage() {
     next.delete("orientation");
     return next.toString();
   }, [searchParams]);
+
   const backToLibrary = {
     pathname: "/",
     search: librarySearch ? `?${librarySearch}` : "",
   };
 
+  const { prevCard, nextCard, deckIndex } = useMemo(() => {
+    if (!card) return { prevCard: undefined, nextCard: undefined, deckIndex: -1 };
+    const idx = tarotCards.findIndex((c) => c.slug === card.slug);
+    return {
+      deckIndex: idx,
+      prevCard: idx > 0 ? tarotCards[idx - 1] : tarotCards[tarotCards.length - 1],
+      nextCard: idx >= 0 && idx < tarotCards.length - 1 ? tarotCards[idx + 1] : tarotCards[0],
+    };
+  }, [card]);
+
   useEffect(() => {
-    document.title = card ? `${card.name} · Tarot` : "Tarot";
+    document.title = card ? `${card.name} · Tarot` : "Card Not Found · Tarot";
   }, [card]);
 
   if (!card) {
     return (
       <div className="flex min-h-[70vh] flex-col justify-center px-4 py-16 sm:px-6 lg:px-8">
         <div className="mx-auto w-full max-w-xl space-y-6 border border-line bg-panel p-8 sm:p-10">
-          <p className="font-mono text-[10px] uppercase tracking-label text-muted">404</p>
+          <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">404</p>
           <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-medium leading-tight tracking-tight">
             Record not found
           </h1>
-          <p className="text-sm text-muted">Unknown card.</p>
+          <p className="text-sm text-muted">No card matches this address in the archive.</p>
           <Link
             to={backToLibrary}
-            aria-label="Back"
-            className="inline-flex border border-line px-4 py-2.5 font-mono text-sm text-bone transition duration-300 hover:border-line-strong hover:bg-blood/20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+            className="inline-flex border border-line bg-inset px-4 py-2.5 font-mono text-xs uppercase tracking-archive text-bone transition duration-200 hover:border-line-strong hover:bg-blood/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
           >
-            ←
+            ← Return to Library
           </Link>
         </div>
       </div>
@@ -43,32 +53,99 @@ export function CardDetailPage() {
   }
 
   return (
-    <article className="relative mx-auto w-full max-w-[1180px] px-4 pb-28 pt-5 sm:px-6 lg:px-10 lg:pt-8">
-      <div
-        className="pointer-events-none absolute inset-0 -z-10 opacity-40"
-        aria-hidden
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 50% at 50% -10%, rgba(122, 107, 72, 0.07) 0%, transparent 55%), radial-gradient(ellipse 60% 40% at 100% 30%, rgba(76, 66, 88, 0.06) 0%, transparent 50%)",
-        }}
-      />
-      <nav className="mb-10 flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-line/60 pb-6 lg:mb-12">
-        <Link
-          to={backToLibrary}
-          aria-label="Back to library"
-          className="inline-flex font-mono text-sm text-muted transition duration-300 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-        >
-          ← Index
-        </Link>
-        <Link
-          to="/system"
-          className="inline-flex font-mono text-sm text-muted transition duration-300 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-        >
-          Study
-        </Link>
+    <article className="relative mx-auto w-full max-w-[1320px] px-4 pb-24 pt-6 sm:px-6 lg:px-10 lg:pt-8">
+      {/* Sub-navigation bar */}
+      <nav
+        aria-label="Card navigation"
+        className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-line/70 pb-4 lg:mb-10"
+      >
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <Link
+            to={backToLibrary}
+            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-archive text-muted transition hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+          >
+            <span aria-hidden>←</span> Library
+          </Link>
+          {deckIndex >= 0 ? (
+            <span className="font-mono text-[10px] tabular-nums text-faint">
+              {String(deckIndex + 1).padStart(2, "0")} / {tarotCards.length}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link
+            to={`/compare?c=${encodeURIComponent(card.slug)}`}
+            className="border border-line bg-panel px-2.5 py-1 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-line-strong hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+          >
+            + Compare
+          </Link>
+          {prevCard && nextCard ? (
+            <div className="flex items-center gap-1 border border-line bg-panel p-0.5">
+              <Link
+                to={{
+                  pathname: `/cards/${prevCard.slug}`,
+                  search: librarySearch ? `?${librarySearch}` : "",
+                }}
+                title={`Previous: ${prevCard.name}`}
+                aria-label={`Previous card: ${prevCard.name}`}
+                className="px-2.5 py-1 font-mono text-[10px] text-muted transition hover:bg-inset hover:text-bone"
+              >
+                ← Prev
+              </Link>
+              <span className="h-3 w-px bg-line" aria-hidden />
+              <Link
+                to={{
+                  pathname: `/cards/${nextCard.slug}`,
+                  search: librarySearch ? `?${librarySearch}` : "",
+                }}
+                title={`Next: ${nextCard.name}`}
+                aria-label={`Next card: ${nextCard.name}`}
+                className="px-2.5 py-1 font-mono text-[10px] text-muted transition hover:bg-inset hover:text-bone"
+              >
+                Next →
+              </Link>
+            </div>
+          ) : null}
+        </div>
       </nav>
 
       <CardReferenceBody card={card} backSearch={librarySearch} syncOrientationInUrl />
+
+      {/* Bottom Prev / Next deck footer */}
+      {prevCard && nextCard ? (
+        <footer className="mt-16 grid grid-cols-1 gap-4 border-t border-line pt-8 sm:grid-cols-2">
+          <Link
+            to={{
+              pathname: `/cards/${prevCard.slug}`,
+              search: librarySearch ? `?${librarySearch}` : "",
+            }}
+            className="group flex flex-col border border-line bg-panel/70 p-4 transition hover:border-line-strong hover:bg-panel"
+          >
+            <span className="font-mono text-[10px] uppercase tracking-label text-faint">
+              ← Previous card
+            </span>
+            <span className="mt-1 font-display text-lg text-bone group-hover:text-bone-50">
+              {prevCard.name}
+            </span>
+          </Link>
+
+          <Link
+            to={{
+              pathname: `/cards/${nextCard.slug}`,
+              search: librarySearch ? `?${librarySearch}` : "",
+            }}
+            className="group flex flex-col items-end border border-line bg-panel/70 p-4 text-right transition hover:border-line-strong hover:bg-panel"
+          >
+            <span className="font-mono text-[10px] uppercase tracking-label text-faint">
+              Next card →
+            </span>
+            <span className="mt-1 font-display text-lg text-bone group-hover:text-bone-50">
+              {nextCard.name}
+            </span>
+          </Link>
+        </footer>
+      ) : null}
     </article>
   );
 }

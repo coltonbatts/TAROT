@@ -1,6 +1,6 @@
-import { startTransition, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { DeckSurface } from "../components/DeckSurface";
+import { DeckSurface, type LibraryViewMode } from "../components/DeckSurface";
 import { FilterTabs } from "../components/FilterTabs";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import {
@@ -10,10 +10,6 @@ import {
   type TarotCard,
   type TarotCategory,
 } from "../lib/tarot";
-import {
-  getLibraryWordmarkPresetIndex,
-  LIBRARY_WORDMARK_PRESETS,
-} from "../lib/ui/libraryWordmark";
 
 const MAX_COMPARE = 6;
 
@@ -21,7 +17,6 @@ function librarySearchString(searchParams: URLSearchParams) {
   const next = new URLSearchParams(searchParams);
   next.delete("orientation");
   next.delete("card");
-  next.delete("view");
   return next.toString();
 }
 
@@ -39,27 +34,36 @@ export function LibraryPage() {
   const [searchInput, setSearchInput] = useState(queryParam);
   const deferredQuery = useDeferredValue(searchInput);
   const reducedMotion = usePrefersReducedMotion();
+  const [viewMode, setViewMode] = useState<LibraryViewMode>("gallery");
   const [compareMode, setCompareMode] = useState(false);
   const [selectedSlugs, setSelectedSlugs] = useState<string[]>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setSearchInput(queryParam);
   }, [queryParam]);
 
   useEffect(() => {
-    document.title = "Tarot";
+    document.title = "Tarot — Library";
   }, []);
-
-  useEffect(() => {
-    if (searchParams.get("view") !== "spatial") return;
-    const next = new URLSearchParams(searchParams);
-    next.delete("view");
-    setSearchParams(next, { replace: true });
-  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     if (!compareMode) setSelectedSlugs([]);
   }, [compareMode]);
+
+  // Press "/" anywhere outside an input to focus search; Escape clears it.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        const tag = (event.target as HTMLElement | null)?.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const filteredCards = useMemo(
     () => filterCards(tarotCards, activeCategory, deferredQuery),
@@ -75,8 +79,8 @@ export function LibraryPage() {
     const majors = filteredCards.filter((c) => c.arcana === "major");
     const minors = filteredCards.filter((c) => c.arcana === "minor");
     const groups: { label: string; cards: TarotCard[] }[] = [];
-    if (majors.length) groups.push({ label: "Major arcana", cards: majors });
-    if (minors.length) groups.push({ label: "Minor arcana", cards: minors });
+    if (majors.length) groups.push({ label: "Major Arcana", cards: majors });
+    if (minors.length) groups.push({ label: "Minor Arcana", cards: minors });
     return groups.length ? groups : [{ label: "", cards: filteredCards }];
   }, [filteredCards, deferredQuery, activeCategory]);
 
@@ -97,13 +101,6 @@ export function LibraryPage() {
   );
 
   const listSearch = useMemo(() => librarySearchString(searchParams), [searchParams]);
-
-  const wordmarkPreset = LIBRARY_WORDMARK_PRESETS[getLibraryWordmarkPresetIndex(searchParams)];
-
-  const openCard = (card: TarotCard) => {
-    const qs = listSearch ? `?${listSearch}` : "";
-    navigate(`/cards/${card.slug}${qs}`);
-  };
 
   const onQueryChange = (value: string) => {
     setSearchInput(value);
@@ -155,137 +152,215 @@ export function LibraryPage() {
     navigate(`/compare?${compareQuery(selectedSlugs)}`);
   };
 
-  const toolbar = (
-    <div className="mx-auto max-w-2xl space-y-4">
-      <label className="block">
-        <span className="sr-only">Search cards</span>
-        <div className="flex items-end gap-2 border-b border-line pb-2">
-          <input
-            type="search"
-            value={searchInput}
-            onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Name"
-            className="min-w-0 flex-1 bg-transparent font-body text-base text-bone outline-none placeholder:text-faint/70"
+  return (
+    <div className="flex flex-1 flex-col">
+      {/* Editorial Intro */}
+      <section className="border-b border-line/60 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <div className="mx-auto flex max-w-[1680px] flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="max-w-xl space-y-2">
+            <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
+              1920s Pamela Colman Smith Archive · 78 Cards
+            </p>
+            <h1 className="font-display text-[clamp(1.75rem,3.6vw,2.75rem)] font-medium leading-[1.08] tracking-tight text-bone">
+              The Complete Deck
+            </h1>
+            <p className="font-body text-sm leading-relaxed text-muted sm:text-base">
+              Browse upright &amp; reversed meanings, symbolism, and attributed Golden Dawn
+              correspondences — or step straight to the reading table.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              to="/reading"
+              className="inline-flex items-center gap-2 border border-ochre/60 bg-blood/25 px-4 py-2 font-mono text-[11px] uppercase tracking-archive text-bone transition-colors hover:border-ochre hover:bg-blood/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre"
+            >
+              <span>Deal a Reading</span>
+              <span aria-hidden>→</span>
+            </Link>
+            <Link
+              to="/system"
+              className="inline-flex items-center border border-line bg-panel px-4 py-2 font-mono text-[11px] uppercase tracking-archive text-muted transition-colors hover:border-line-strong hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+            >
+              Study System
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Sticky Toolbar */}
+      <div className="sticky top-14 z-30 border-b border-line bg-void/90 backdrop-blur-md sm:top-16">
+        <div className="mx-auto flex max-w-[1680px] flex-col gap-3 px-4 py-3.5 sm:px-6 lg:px-8">
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            {/* Search input */}
+            <label className="relative flex min-w-0 flex-1 items-center border border-line bg-panel px-3 py-2 focus-within:border-ochre/70 lg:max-w-md">
+              <span className="sr-only">Search cards</span>
+              <span className="mr-2.5 font-mono text-xs text-faint" aria-hidden>
+                ⌕
+              </span>
+              <input
+                ref={searchRef}
+                type="search"
+                value={searchInput}
+                onChange={(event) => onQueryChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && searchInput) {
+                    clearSearch();
+                  }
+                }}
+                placeholder="Search name, keyword, element, symbol…"
+                className="min-w-0 flex-1 bg-transparent font-body text-sm text-bone outline-none placeholder:text-faint"
+              />
+              {searchInput ? (
+                <button
+                  type="button"
+                  onClick={clearSearch}
+                  aria-label="Clear search"
+                  className="ml-2 flex h-6 w-6 shrink-0 items-center justify-center text-muted transition hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+                >
+                  <span className="text-base leading-none" aria-hidden>
+                    ×
+                  </span>
+                </button>
+              ) : (
+                <kbd
+                  className="ml-2 hidden border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint sm:inline-block"
+                  aria-hidden
+                >
+                  /
+                </kbd>
+              )}
+            </label>
+
+            {/* Filter tabs */}
+            <FilterTabs tabs={counts} active={activeCategory} onChange={onCategoryChange} />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line/50 pt-2.5">
+            <p
+              className="font-mono text-[10px] uppercase tabular-nums tracking-wider text-muted"
+              aria-live="polite"
+            >
+              Showing {filteredCards.length} of {tarotCards.length}
+              {compareMode ? (
+                <span className="ml-2 text-ochre">
+                  · Select up to {MAX_COMPARE} cards to compare
+                </span>
+              ) : null}
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex border border-line bg-panel p-0.5"
+                role="group"
+                aria-label="Layout view"
+              >
+                <button
+                  type="button"
+                  aria-pressed={viewMode === "gallery"}
+                  onClick={() => setViewMode("gallery")}
+                  className={[
+                    "px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors",
+                    viewMode === "gallery"
+                      ? "bg-inset text-bone"
+                      : "text-muted hover:text-bone",
+                  ].join(" ")}
+                >
+                  Gallery
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={viewMode === "list"}
+                  onClick={() => setViewMode("list")}
+                  className={[
+                    "px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors",
+                    viewMode === "list"
+                      ? "bg-inset text-bone"
+                      : "text-muted hover:text-bone",
+                  ].join(" ")}
+                >
+                  List
+                </button>
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={compareMode}
+                onClick={() => setCompareMode((v) => !v)}
+                className={[
+                  "border px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong",
+                  compareMode
+                    ? "border-ochre/70 bg-blood/30 text-bone"
+                    : "border-line bg-panel text-muted hover:border-line-strong hover:text-bone",
+                ].join(" ")}
+              >
+                {compareMode ? "Done selecting" : "Select to compare"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Deck Surface */}
+      <section aria-label="Cards" className="flex-1">
+        {filteredCards.length ? (
+          <DeckSurface
+            groups={deckGroups}
+            listSearch={listSearch}
+            reducedMotion={reducedMotion}
+            viewMode={viewMode}
+            compareMode={compareMode}
+            selectedSlugs={selectedSlugs}
+            onToggleCompare={toggleCompareSelect}
           />
-          {searchInput ? (
+        ) : (
+          <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-4 px-6 py-24 text-center">
+            <p className="font-display text-xl text-bone">No cards match &ldquo;{searchInput}&rdquo;</p>
+            <p className="text-sm text-muted">
+              Try searching by card name, suit, element, astrology, or a keyword like &ldquo;renewal&rdquo;.
+            </p>
             <button
               type="button"
-              onClick={clearSearch}
-              aria-label="Clear search"
-              className="flex h-8 w-8 shrink-0 items-center justify-center text-muted transition hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+              onClick={() => {
+                clearSearch();
+                onCategoryChange("all");
+              }}
+              className="border border-line bg-panel px-4 py-2 font-mono text-[11px] uppercase tracking-archive text-bone transition hover:border-line-strong"
             >
-              <span className="text-lg leading-none" aria-hidden>
-                ×
-              </span>
+              Reset filters
             </button>
-          ) : null}
-        </div>
-      </label>
-
-      <FilterTabs tabs={counts} active={activeCategory} onChange={onCategoryChange} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/60 pb-3">
-        <p className="font-mono text-[10px] tabular-nums tracking-wider text-muted" aria-live="polite">
-          {filteredCards.length} / {tarotCards.length}
-        </p>
-        <button
-          type="button"
-          aria-pressed={compareMode}
-          onClick={() => setCompareMode((v) => !v)}
-          className={[
-            "border px-2 py-1 font-mono text-[10px] uppercase tracking-archive transition focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong",
-            compareMode
-              ? "border-line-strong bg-blood/25 text-bone"
-              : "border-transparent text-muted hover:border-line hover:text-bone",
-          ].join(" ")}
-        >
-          Select for compare
-        </button>
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="flex h-dvh max-h-dvh min-h-0 flex-col overflow-hidden bg-void text-bone">
-      <div className="relative z-10 flex min-h-0 flex-1 flex-col">
-        <header className="shrink-0 border-b border-line bg-void/95 px-4 backdrop-blur-[2px] sm:px-6 lg:px-8">
-          <div className="mx-auto w-full max-w-[1920px]">
-            <div className="flex justify-center pt-9 pb-2 sm:pt-11 sm:pb-3">
-              <h1 className={`text-center ${wordmarkPreset.className}`}>Tarot</h1>
-            </div>
-            <nav
-              aria-label="Site"
-              className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 border-t border-line/60 py-5"
-            >
-              <Link
-                to="/reading"
-                className="font-mono text-sm text-muted transition duration-300 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-              >
-                Reading
-              </Link>
-              <Link
-                to="/compare"
-                className="font-mono text-sm text-muted transition duration-300 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-              >
-                Compare
-              </Link>
-              <Link
-                to="/system"
-                className="font-mono text-sm text-muted transition duration-300 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-              >
-                Study
-              </Link>
-            </nav>
           </div>
-        </header>
+        )}
+      </section>
 
-        <section aria-label="Cards" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-          <div className="shrink-0 px-4 py-6 sm:px-6 lg:px-8">{toolbar}</div>
-          {compareMode ? (
-            <p className="px-4 pb-2 font-mono text-[10px] text-muted sm:px-6 lg:px-8">
-              Tap cards to select (max {MAX_COMPARE}). Open entry pages when this mode is off.
-            </p>
-          ) : null}
-          {filteredCards.length ? (
-            <DeckSurface
-              groups={deckGroups}
-              listSearch={listSearch}
-              reducedMotion={reducedMotion}
-              compareMode={compareMode}
-              selectedSlugs={selectedSlugs}
-              onToggleCompare={toggleCompareSelect}
-            />
-          ) : (
-            <div className="flex flex-1 items-center justify-center px-6 py-24 text-sm text-muted">
-              No matches.
-            </div>
-          )}
-        </section>
-      </div>
-
+      {/* Compare floating tray */}
       {compareMode && selectedSlugs.length > 0 ? (
         <div
-          className="fixed bottom-0 left-0 right-0 z-40 border-t border-line bg-void/95 px-4 py-3 backdrop-blur-sm sm:px-6"
+          className="fixed bottom-4 left-1/2 z-40 w-[min(92vw,34rem)] -translate-x-1/2 border border-ochre/50 bg-panel/95 px-4 py-3 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-md"
           role="region"
           aria-label="Compare selection"
         >
-          <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-center gap-3">
-            <span className="font-mono text-[10px] tabular-nums text-muted">{selectedSlugs.length} selected</span>
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="border border-line/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive text-muted hover:border-line hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-            >
-              Clear
-            </button>
-            <button
-              type="button"
-              onClick={goCompare}
-              disabled={selectedSlugs.length < 2}
-              className="border border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive text-bone transition hover:bg-blood/20 disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-            >
-              Open compare
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="font-mono text-[11px] tabular-nums text-bone">
+              {selectedSlugs.length} / {MAX_COMPARE} selected
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="border border-line px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive text-muted hover:border-line-strong hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={goCompare}
+                disabled={selectedSlugs.length < 2}
+                className="border border-ochre/70 bg-blood/30 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-archive text-bone transition hover:bg-blood/45 disabled:opacity-35 disabled:hover:bg-blood/30 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre"
+              >
+                Open compare →
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
