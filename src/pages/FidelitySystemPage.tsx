@@ -221,9 +221,18 @@ export function FidelitySystemPage() {
           </p>
         ) : null}
         {trim(meta.version) ? (
-          <p className="font-mono text-[10px] text-faint">
-            Schema v{String(meta.version)} · {trim(meta.created)} · {tarotCards.length} cards
-          </p>
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <p className="font-mono text-[10px] text-faint">
+              Schema v{String(meta.version)} · {trim(meta.created)} · {tarotCards.length} cards
+            </p>
+            <Link
+              to="/atlas?mode=tree"
+              className="obsidian-chip inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[10px] uppercase tracking-archive text-ochre transition hover:border-ochre/65 hover:text-bone"
+            >
+              <span>◈ Explore Interactive Tree of Life</span>
+              <span aria-hidden>→</span>
+            </Link>
+          </div>
         ) : null}
 
         {/* Mobile jump bar */}
@@ -597,7 +606,7 @@ export function FidelitySystemPage() {
               </label>
             </div>
 
-            <div className="overflow-x-auto border border-line bg-panel">
+            <div className="obsidian-panel overflow-x-auto">
               <table className="w-full min-w-[560px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-line bg-inset/70 font-mono text-[10px] uppercase tracking-label text-muted">

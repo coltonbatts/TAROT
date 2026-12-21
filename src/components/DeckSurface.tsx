@@ -1,7 +1,13 @@
 import { Link } from "react-router-dom";
 import { DeckCard } from "./DeckCard";
 import { TarotCardImage } from "./TarotCardImage";
-import { formatCardMetaShort, type TarotCard } from "../lib/tarot";
+import {
+  ELEMENT_THEMES,
+  formatCardMetaShort,
+  formatMajorRoman,
+  getCardElement,
+  type TarotCard,
+} from "../lib/tarot";
 import { tarotCardThumbnailPath } from "../lib/tarot/thumbnailPath";
 
 export type DeckGroup = {
@@ -10,7 +16,7 @@ export type DeckGroup = {
   cards: TarotCard[];
 };
 
-export type LibraryViewMode = "gallery" | "list";
+export type LibraryViewMode = "gallery" | "compact" | "list";
 
 type DeckSurfaceProps = {
   groups: DeckGroup[];
@@ -50,8 +56,14 @@ export function DeckSurface({
               </div>
             ) : null}
 
-            {viewMode === "gallery" ? (
-              <div className="grid items-start gap-x-3 gap-y-7 [grid-template-columns:repeat(auto-fill,minmax(7.25rem,1fr))] sm:gap-x-4 sm:gap-y-8 sm:[grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(9.25rem,1fr))] lg:[grid-template-columns:repeat(auto-fill,minmax(10rem,1fr))]">
+            {viewMode === "gallery" || viewMode === "compact" ? (
+              <div
+                className={
+                  viewMode === "compact"
+                    ? "grid items-start gap-x-2.5 gap-y-5 [grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr))] sm:gap-x-3 sm:[grid-template-columns:repeat(auto-fill,minmax(6.5rem,1fr))] lg:[grid-template-columns:repeat(auto-fill,minmax(7.25rem,1fr))]"
+                    : "grid items-start gap-x-3 gap-y-7 [grid-template-columns:repeat(auto-fill,minmax(7.25rem,1fr))] sm:gap-x-4 sm:gap-y-8 sm:[grid-template-columns:repeat(auto-fill,minmax(8.75rem,1fr))] md:[grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))] lg:[grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr))]"
+                }
+              >
                 {group.cards.map((card) => {
                   const i = globalIndex++;
                   return (
@@ -61,6 +73,7 @@ export function DeckSurface({
                       index={i}
                       search={listSearch}
                       reducedMotionPref={reducedMotion}
+                      compact={viewMode === "compact"}
                       compareMode={compareMode}
                       selected={selected.has(card.slug)}
                       onToggleCompare={onToggleCompare}
@@ -69,7 +82,7 @@ export function DeckSurface({
                 })}
               </div>
             ) : (
-              <ul className="divide-y divide-line/60 border border-line bg-panel/60">
+              <ul className="obsidian-panel divide-y divide-line/60">
                 {group.cards.map((card) => {
                   const isSel = selected.has(card.slug);
                   const to = {
@@ -77,9 +90,12 @@ export function DeckSurface({
                     search: listSearch ? `?${listSearch}` : "",
                   } as const;
                   const keywords = card.meanings.upright.keywords.slice(0, 4);
+                  const el = getCardElement(card);
+                  const elTheme = el ? ELEMENT_THEMES[el] : null;
+                  const roman = card.arcana === "major" ? formatMajorRoman(card.number) : "";
 
                   const rowContent = (
-                    <div className="flex items-center gap-4 px-4 py-3 transition-colors group-hover:bg-inset/70 sm:gap-5 sm:px-5">
+                    <div className="flex items-center gap-4 px-4 py-3.5 transition-colors group-hover:bg-inset/75 sm:gap-5 sm:px-5">
                       <div className="h-16 w-11 shrink-0 overflow-hidden border border-line/70 bg-void">
                         <TarotCardImage
                           src={tarotCardThumbnailPath(card.imagePath)}
@@ -91,13 +107,21 @@ export function DeckSurface({
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                          {roman ? (
+                            <span className="font-mono text-[10px] text-ochre/85">{roman}</span>
+                          ) : null}
                           <span className="font-display text-base font-medium text-bone group-hover:text-bone-50">
                             {card.name}
                           </span>
                           <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
                             {formatCardMetaShort(card)}
                           </span>
+                          {elTheme ? (
+                            <span className={`font-mono text-[10px] ${elTheme.textClass}`}>
+                              {elTheme.sigil} {elTheme.label}
+                            </span>
+                          ) : null}
                         </div>
                         {keywords.length ? (
                           <p className="mt-1 truncate font-mono text-[11px] text-ochre/80">

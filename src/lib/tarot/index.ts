@@ -52,7 +52,19 @@ export {
   getResolvedRelationshipGroups,
   searchCards,
 } from "./selectors";
-export { matchesSearch, filterCards, getCardCategory } from "./search";
+export { matchesSearch, filterCards, getCardCategory, scoreCardMatch } from "./search";
+export {
+  ALL_ELEMENTS,
+  ELEMENT_THEMES,
+  applyAmbientAura,
+  evaluateElementalDignity,
+  formatMajorRoman,
+  getCardElement,
+  type CanonicalElement,
+  type DignityRelation,
+  type ElementTheme,
+  type ElementalDignityResult,
+} from "./elements";
 export {
   capitalizeWord,
   formatArcanaHeading,

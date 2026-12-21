@@ -1,11 +1,15 @@
-import { useEffect, useMemo } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CardReferenceBody } from "../components/CardReferenceBody";
-import { getCardBySlug, tarotCards } from "../lib/tarot";
+import { soundscape } from "../lib/audio/soundscape";
+import { applyAmbientAura, getCardBySlug, getCardElement, tarotCards } from "../lib/tarot";
 
 export function CardDetailPage() {
   const { slug } = useParams();
-  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [loupeEnabled, setLoupeEnabled] = useState(false);
+
   const card = useMemo(() => (slug ? getCardBySlug(slug) : undefined), [slug]);
   const librarySearch = useMemo(() => {
     const next = new URLSearchParams(searchParams);
@@ -32,10 +36,73 @@ export function CardDetailPage() {
     document.title = card ? `${card.name} · Tarot` : "Card Not Found · Tarot";
   }, [card]);
 
+  // Dynamic elemental ambient aura matching the active card
+  useEffect(() => {
+    if (!card) {
+      applyAmbientAura("default");
+      return;
+    }
+    const el = getCardElement(card);
+    applyAmbientAura(el ?? "default");
+    return () => applyAmbientAura("default");
+  }, [card]);
+
+  // Reset loupe when changing cards
+  useEffect(() => {
+    setLoupeEnabled(false);
+  }, [slug]);
+
+  const toggleOrientation = useCallback(() => {
+    soundscape.playCardFlip(card?.arcana === "major");
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextParams.get("orientation") === "reversed") nextParams.delete("orientation");
+    else nextParams.set("orientation", "reversed");
+    setSearchParams(nextParams, { replace: true });
+  }, [card?.arcana, searchParams, setSearchParams]);
+
+  // Keyboard shortcuts: ←/→ navigate deck, R reverse, Z loupe, C compare
+  useEffect(() => {
+    if (!card) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+
+      if (event.key === "ArrowLeft" && prevCard) {
+        event.preventDefault();
+        soundscape.playTick();
+        navigate({
+          pathname: `/cards/${prevCard.slug}`,
+          search: librarySearch ? `?${librarySearch}` : "",
+        });
+      } else if (event.key === "ArrowRight" && nextCard) {
+        event.preventDefault();
+        soundscape.playTick();
+        navigate({
+          pathname: `/cards/${nextCard.slug}`,
+          search: librarySearch ? `?${librarySearch}` : "",
+        });
+      } else if (event.key.toLowerCase() === "r") {
+        event.preventDefault();
+        toggleOrientation();
+      } else if (event.key.toLowerCase() === "z") {
+        event.preventDefault();
+        soundscape.playTick();
+        setLoupeEnabled((v) => !v);
+      } else if (event.key.toLowerCase() === "c") {
+        event.preventDefault();
+        navigate(`/compare?c=${encodeURIComponent(card.slug)}`);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [card, prevCard, nextCard, librarySearch, navigate, toggleOrientation]);
+
   if (!card) {
     return (
       <div className="flex min-h-[70vh] flex-col justify-center px-4 py-16 sm:px-6 lg:px-8">
-        <div className="mx-auto w-full max-w-xl space-y-6 border border-line bg-panel p-8 sm:p-10">
+        <div className="obsidian-panel mx-auto w-full max-w-xl space-y-6 p-8 sm:p-10">
           <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">404</p>
           <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-medium leading-tight tracking-tight">
             Record not found
@@ -73,12 +140,18 @@ export function CardDetailPage() {
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={`/atlas?card=${encodeURIComponent(card.slug)}`}
+            className="border border-line bg-panel px-2.5 py-1 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-ochre/60 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre"
+          >
+            ◈ Atlas
+          </Link>
           <Link
             to={`/compare?c=${encodeURIComponent(card.slug)}`}
             className="border border-line bg-panel px-2.5 py-1 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-line-strong hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
           >
-            + Compare
+            + Compare (C)
           </Link>
           {prevCard && nextCard ? (
             <div className="flex items-center gap-1 border border-line bg-panel p-0.5">
@@ -87,7 +160,7 @@ export function CardDetailPage() {
                   pathname: `/cards/${prevCard.slug}`,
                   search: librarySearch ? `?${librarySearch}` : "",
                 }}
-                title={`Previous: ${prevCard.name}`}
+                title={`Previous: ${prevCard.name} (←)`}
                 aria-label={`Previous card: ${prevCard.name}`}
                 className="px-2.5 py-1 font-mono text-[10px] text-muted transition hover:bg-inset hover:text-bone"
               >
@@ -99,7 +172,7 @@ export function CardDetailPage() {
                   pathname: `/cards/${nextCard.slug}`,
                   search: librarySearch ? `?${librarySearch}` : "",
                 }}
-                title={`Next: ${nextCard.name}`}
+                title={`Next: ${nextCard.name} (→)`}
                 aria-label={`Next card: ${nextCard.name}`}
                 className="px-2.5 py-1 font-mono text-[10px] text-muted transition hover:bg-inset hover:text-bone"
               >
@@ -110,7 +183,16 @@ export function CardDetailPage() {
         </div>
       </nav>
 
-      <CardReferenceBody card={card} backSearch={librarySearch} syncOrientationInUrl />
+      <CardReferenceBody
+        card={card}
+        backSearch={librarySearch}
+        syncOrientationInUrl
+        loupeEnabled={loupeEnabled}
+        onToggleLoupe={() => {
+          soundscape.playTick();
+          setLoupeEnabled((v) => !v);
+        }}
+      />
 
       {/* Bottom Prev / Next deck footer */}
       {prevCard && nextCard ? (
@@ -120,7 +202,7 @@ export function CardDetailPage() {
               pathname: `/cards/${prevCard.slug}`,
               search: librarySearch ? `?${librarySearch}` : "",
             }}
-            className="group flex flex-col border border-line bg-panel/70 p-4 transition hover:border-line-strong hover:bg-panel"
+            className="obsidian-panel specular-edge group flex flex-col p-4 transition hover:border-line-strong"
           >
             <span className="font-mono text-[10px] uppercase tracking-label text-faint">
               ← Previous card
@@ -135,7 +217,7 @@ export function CardDetailPage() {
               pathname: `/cards/${nextCard.slug}`,
               search: librarySearch ? `?${librarySearch}` : "",
             }}
-            className="group flex flex-col items-end border border-line bg-panel/70 p-4 text-right transition hover:border-line-strong hover:bg-panel"
+            className="obsidian-panel specular-edge group flex flex-col items-end p-4 text-right transition hover:border-line-strong"
           >
             <span className="font-mono text-[10px] uppercase tracking-label text-faint">
               Next card →

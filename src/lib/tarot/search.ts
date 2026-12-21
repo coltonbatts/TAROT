@@ -1,3 +1,4 @@
+import { getCardElement, type CanonicalElement } from "./elements";
 import type { TarotCard, TarotCategory } from "./types";
 
 const haystackCache = new WeakMap<TarotCard, string>();
@@ -99,23 +100,76 @@ function searchHaystack(card: TarotCard): string {
   return cached;
 }
 
+/**
+ * Multi-token search: every whitespace-delimited token must appear in the card's
+ * normalized knowledge corpus.
+ */
 export function matchesSearch(card: TarotCard, query: string): boolean {
+  const tokens = query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (tokens.length === 0) return true;
+  const hay = searchHaystack(card);
+  return tokens.every((tok) => hay.includes(tok));
+}
+
+/**
+ * Relevance score for sorting search matches: exact name > name prefix > name substring
+ * > keyword match > correspondence/archetype match > general prose match.
+ */
+export function scoreCardMatch(card: TarotCard, query: string): number {
   const q = query.trim().toLowerCase();
-  if (!q) return true;
-  return searchHaystack(card).includes(q);
+  if (!q) return 0;
+  const name = card.name.toLowerCase();
+  let score = 0;
+
+  if (name === q) score += 120;
+  else if (name.startsWith(q)) score += 90;
+  else if (name.includes(q)) score += 65;
+
+  const tokens = q.split(/\s+/).filter(Boolean);
+  for (const tok of tokens) {
+    if (name.includes(tok)) score += 28;
+    if (
+      card.meanings.upright.keywords.some((k) => k.toLowerCase().includes(tok)) ||
+      card.meanings.reversed.keywords.some((k) => k.toLowerCase().includes(tok))
+    ) {
+      score += 18;
+    }
+    const km = card.knowledgeMetadata;
+    if (
+      km &&
+      [km.element, km.astrology, km.hebrewLetter, km.qabalisticPath]
+        .filter(Boolean)
+        .some((v) => v!.toLowerCase().includes(tok))
+    ) {
+      score += 14;
+    }
+    if (card.archetype?.toLowerCase().includes(tok)) score += 12;
+  }
+
+  return score + 1;
 }
 
 export function filterCards(
   cardsToFilter: TarotCard[],
   category: TarotCategory,
   query: string,
+  elementFilter: CanonicalElement | "all" = "all",
 ): TarotCard[] {
   const trimmed = query.trim();
-  return cardsToFilter.filter((card) => {
+  const matched = cardsToFilter.filter((card) => {
     const categoryMatch = category === "all" || getCardCategory(card) === category;
+    const elementMatch = elementFilter === "all" || getCardElement(card) === elementFilter;
     const searchMatch = trimmed ? matchesSearch(card, trimmed) : true;
-    return categoryMatch && searchMatch;
+    return categoryMatch && elementMatch && searchMatch;
   });
+
+  if (!trimmed) return matched;
+
+  return [...matched].sort((a, b) => scoreCardMatch(b, trimmed) - scoreCardMatch(a, trimmed));
 }
 
 export function getCardCategory(card: TarotCard): TarotCategory {

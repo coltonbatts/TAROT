@@ -3,8 +3,9 @@ import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import type { TarotOrientation } from "../lib/tarot";
 import { TarotCardImage } from "./TarotCardImage";
 
-const MAX_TILT_DEG = 17;
+const MAX_TILT_DEG = 16;
 const DRAG_THRESHOLD_PX = 14;
+const LOUPE_ZOOM = 2.4;
 
 type CardStageProps = {
   src: string;
@@ -13,6 +14,8 @@ type CardStageProps = {
   orientation: TarotOrientation;
   metaLine: string;
   className?: string;
+  loupeEnabled?: boolean;
+  onToggleLoupe?: () => void;
   /** Short tap / click without drag toggles upright ↔ reversed (detail page). */
   onOrientationCycle?: () => void;
 };
@@ -24,17 +27,28 @@ export function CardStage({
   orientation,
   metaLine,
   className,
+  loupeEnabled = false,
+  onToggleLoupe,
   onOrientationCycle,
 }: CardStageProps) {
   const reduced = usePrefersReducedMotion();
   const [finePointer, setFinePointer] = useState(false);
   const [coarsePointer, setCoarsePointer] = useState(false);
   const stageRef = useRef<HTMLDivElement>(null);
+  const cardBodyRef = useRef<HTMLDivElement>(null);
+  const sheenRef = useRef<HTMLDivElement>(null);
   const pointerOrigin = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
-  const [glow, setGlow] = useState({ x: 50, y: 42 });
-  const [pressed, setPressed] = useState(false);
+
+  // Smooth spring-damped 3D tilt via requestAnimationFrame (zero React re-renders per frame)
+  const targetTilt = useRef({ rx: 0, ry: 0, gx: 50, gy: 42, scale: 1 });
+  const currentTilt = useRef({ rx: 0, ry: 0, gx: 50, gy: 42, scale: 1 });
+
+  const [loupePos, setLoupePos] = useState<{ x: number; y: number; visible: boolean }>({
+    x: 50,
+    y: 50,
+    visible: false,
+  });
 
   useEffect(() => {
     const fine = window.matchMedia("(pointer: fine)");
@@ -52,43 +66,75 @@ export function CardStage({
     };
   }, []);
 
-  const tiltAllowed = !reduced;
+  const tiltAllowed = !reduced && !loupeEnabled;
 
-  const updateTiltAndGlow = useCallback(
+  useEffect(() => {
+    if (!tiltAllowed) {
+      if (cardBodyRef.current) {
+        cardBodyRef.current.style.transform = "perspective(1100px) rotateX(0deg) rotateY(0deg) scale(1)";
+      }
+      return;
+    }
+
+    let rafId = 0;
+    const tick = () => {
+      const t = targetTilt.current;
+      const c = currentTilt.current;
+      const ease = 0.14;
+      c.rx += (t.rx - c.rx) * ease;
+      c.ry += (t.ry - c.ry) * ease;
+      c.gx += (t.gx - c.gx) * ease;
+      c.gy += (t.gy - c.gy) * ease;
+      c.scale += (t.scale - c.scale) * 0.2;
+
+      if (cardBodyRef.current) {
+        cardBodyRef.current.style.transform = `perspective(1100px) rotateX(${c.rx.toFixed(2)}deg) rotateY(${c.ry.toFixed(2)}deg) translateZ(0) scale(${c.scale.toFixed(4)})`;
+      }
+      if (sheenRef.current) {
+        sheenRef.current.style.background = `radial-gradient(circle at ${c.gx.toFixed(1)}% ${c.gy.toFixed(1)}%, rgba(247,238,215,0.28) 0%, rgba(191,164,113,0.08) 28%, transparent 56%)`;
+      }
+
+      rafId = window.requestAnimationFrame(tick);
+    };
+
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [tiltAllowed]);
+
+  const updatePointer = useCallback(
     (clientX: number, clientY: number) => {
-      if (!tiltAllowed || !stageRef.current) return;
+      if (!stageRef.current) return;
       const r = stageRef.current.getBoundingClientRect();
-      const px = (clientX - r.left) / r.width - 0.5;
-      const py = (clientY - r.top) / r.height - 0.5;
-      const gx = ((clientX - r.left) / r.width) * 100;
-      const gy = ((clientY - r.top) / r.height) * 100;
-      setGlow({
-        x: Math.max(0, Math.min(100, gx)),
-        y: Math.max(0, Math.min(100, gy)),
-      });
-      setTilt({
-        rx: Math.max(-1, Math.min(1, -py)) * MAX_TILT_DEG,
-        ry: Math.max(-1, Math.min(1, px)) * MAX_TILT_DEG,
-      });
+      const nx = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      const ny = Math.max(0, Math.min(1, (clientY - r.top) / r.height));
+
+      if (loupeEnabled) {
+        setLoupePos({ x: nx * 100, y: ny * 100, visible: true });
+        return;
+      }
+
+      if (!tiltAllowed) return;
+      const px = nx - 0.5;
+      const py = ny - 0.5;
+      targetTilt.current.rx = Math.max(-1, Math.min(1, -py * 2)) * MAX_TILT_DEG;
+      targetTilt.current.ry = Math.max(-1, Math.min(1, px * 2)) * MAX_TILT_DEG;
+      targetTilt.current.gx = nx * 100;
+      targetTilt.current.gy = ny * 100;
     },
-    [tiltAllowed],
+    [loupeEnabled, tiltAllowed],
   );
 
   const resetTilt = useCallback(() => {
-    setTilt({ rx: 0, ry: 0 });
-    setGlow({ x: 50, y: 42 });
+    targetTilt.current = { rx: 0, ry: 0, gx: 50, gy: 42, scale: 1 };
+    setLoupePos((p) => (p.visible ? { ...p, visible: false } : p));
   }, []);
-
-  const transform = !tiltAllowed
-    ? "none"
-    : `perspective(1100px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) translateZ(0) scale(${pressed ? 0.988 : 1})`;
 
   const faceRotation = orientation === "reversed" ? "rotate(180deg)" : "rotate(0deg)";
 
   const handlePointerDown = (e: React.PointerEvent) => {
     pointerOrigin.current = { x: e.clientX, y: e.clientY };
     dragged.current = false;
-    setPressed(true);
+    targetTilt.current.scale = 0.986;
     if (finePointer) {
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -107,16 +153,13 @@ export function CardStage({
       }
     }
 
-    const canTilt =
-      tiltAllowed &&
-      ((finePointer && e.buttons === 0) || e.buttons === 1);
-    if (canTilt) {
-      updateTiltAndGlow(e.clientX, e.clientY);
+    if (loupeEnabled || (tiltAllowed && ((finePointer && e.buttons === 0) || e.buttons === 1))) {
+      updatePointer(e.clientX, e.clientY);
     }
   };
 
   const handlePointerUp = (e: React.PointerEvent) => {
-    setPressed(false);
+    targetTilt.current.scale = 1;
     if (finePointer) {
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -125,6 +168,7 @@ export function CardStage({
       }
     }
     if (
+      !loupeEnabled &&
       onOrientationCycle &&
       pointerOrigin.current &&
       !dragged.current &&
@@ -133,11 +177,10 @@ export function CardStage({
       onOrientationCycle();
     }
     pointerOrigin.current = null;
-    resetTilt();
+    if (!loupeEnabled) resetTilt();
   };
 
   const handlePointerCancel = (e: React.PointerEvent) => {
-    setPressed(false);
     pointerOrigin.current = null;
     resetTilt();
     if (finePointer) {
@@ -150,6 +193,9 @@ export function CardStage({
   };
 
   const interactive = Boolean(onOrientationCycle);
+  const loupeImgSrc = highResSrc || src;
+  const loupeBgX = orientation === "reversed" ? 100 - loupePos.x : loupePos.x;
+  const loupeBgY = orientation === "reversed" ? 100 - loupePos.y : loupePos.y;
 
   return (
     <figure
@@ -159,13 +205,14 @@ export function CardStage({
       ].join(" ")}
     >
       <div
-        className="pointer-events-none absolute -inset-x-[20%] -inset-y-[25%] opacity-90"
+        className="pointer-events-none absolute -inset-x-[22%] -inset-y-[24%] opacity-90"
         aria-hidden
         style={{
           background:
-            "radial-gradient(ellipse 55% 50% at 50% 42%, rgba(122, 107, 72, 0.22) 0%, rgba(76, 66, 88, 0.08) 35%, transparent 70%)",
+            "radial-gradient(ellipse 58% 52% at 50% 42%, var(--aura-primary) 0%, var(--aura-secondary) 38%, transparent 72%)",
         }}
       />
+
       <div className="relative w-full">
         <div
           ref={stageRef}
@@ -173,9 +220,11 @@ export function CardStage({
           tabIndex={interactive ? 0 : undefined}
           aria-label={
             interactive
-              ? coarsePointer
-                ? `${alt}. Drag on the card to tilt. Use the Upright or Reversed controls to change orientation.`
-                : `${alt}. Move the pointer to tilt the card. Click to reverse orientation.`
+              ? loupeEnabled
+                ? `${alt}. Archival loupe active — move pointer to inspect 1920s scan details.`
+                : coarsePointer
+                  ? `${alt}. Drag on the card to tilt. Use the Upright or Reversed controls to change orientation.`
+                  : `${alt}. Move the pointer to tilt the card. Click to reverse orientation.`
               : undefined
           }
           onKeyDown={
@@ -189,8 +238,8 @@ export function CardStage({
               : undefined
           }
           className={[
-            "relative mx-auto aspect-[2/3] w-full touch-manipulation outline-none focus-visible:ring-1 focus-visible:ring-line-strong focus-visible:ring-offset-4 focus-visible:ring-offset-black",
-            tiltAllowed ? "cursor-grab active:cursor-grabbing" : "",
+            "relative mx-auto aspect-[2/3] w-full touch-manipulation outline-none focus-visible:ring-1 focus-visible:ring-ochre focus-visible:ring-offset-4 focus-visible:ring-offset-void",
+            loupeEnabled ? "cursor-crosshair" : tiltAllowed ? "cursor-grab active:cursor-grabbing" : "",
             interactive ? "select-none" : "",
           ].join(" ")}
           style={{ perspective: tiltAllowed ? "1100px" : undefined }}
@@ -200,39 +249,40 @@ export function CardStage({
           onPointerCancel={handlePointerCancel}
           onPointerLeave={(e) => {
             if (e.buttons === 0) {
-              setPressed(false);
               pointerOrigin.current = null;
               resetTilt();
             }
           }}
         >
           <div
-            className="relative h-full w-full [transform-style:preserve-3d] motion-safe:transition-[transform] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{ transform }}
+            ref={cardBodyRef}
+            className="relative h-full w-full [transform-style:preserve-3d] will-change-transform"
           >
             <div
-              className="card-stage-rim absolute inset-0 rounded-[15px] border border-line-strong bg-[#080808] motion-safe:transition-[transform] motion-safe:duration-500 motion-safe:[transition-timing-function:cubic-bezier(0.22,1,0.36,1)]"
+              className="card-stage-rim absolute inset-0 rounded-[15px] border border-line-strong bg-[#08080a] motion-safe:transition-[transform] motion-safe:duration-500 motion-safe:[transition-timing-function:cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 transform: `${faceRotation} translateZ(12px)`,
                 boxShadow: `
-                  0 50px 100px -20px rgba(0,0,0,0.95),
-                  0 28px 56px -24px rgba(0,0,0,0.85),
-                  0 0 0 1px rgba(226,221,212,0.07),
-                  0 0 80px -30px rgba(122,107,72,0.25),
-                  inset 0 1px 0 rgba(226,221,212,0.09),
-                  inset 0 -1px 0 rgba(0,0,0,0.5)
+                  0 50px 100px -20px rgba(0,0,0,0.96),
+                  0 28px 56px -24px rgba(0,0,0,0.88),
+                  0 0 0 1px rgba(233,228,219,0.08),
+                  0 0 85px -26px rgba(191,164,113,0.28),
+                  inset 0 1px 0 rgba(233,228,219,0.12),
+                  inset 0 -1px 0 rgba(0,0,0,0.55)
                 `,
               }}
             >
-              <div className="absolute inset-[4px] overflow-hidden rounded-none bg-void ring-1 ring-white/[0.06]">
+              <div className="absolute inset-[4px] overflow-hidden rounded-[10px] bg-void ring-1 ring-white/[0.06]">
                 <div
+                  ref={sheenRef}
                   className="pointer-events-none absolute inset-0 z-20 mix-blend-soft-light"
                   style={{
-                    background: `radial-gradient(circle at ${glow.x}% ${glow.y}%, rgba(255,255,255,0.24) 0%, transparent 42%)`,
-                    opacity: tiltAllowed ? 0.9 : 0.35,
+                    background:
+                      "radial-gradient(circle at 50% 42%, rgba(247,238,215,0.22) 0%, transparent 48%)",
+                    opacity: tiltAllowed ? 0.95 : 0.3,
                   }}
                 />
-                <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-br from-white/[0.07] via-transparent to-transparent" />
+                <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-br from-white/[0.08] via-transparent to-transparent" />
                 <TarotCardImage
                   src={src}
                   highResSrc={highResSrc}
@@ -243,25 +293,67 @@ export function CardStage({
               </div>
             </div>
           </div>
+
+          {/* 2.4x Archival Inspection Loupe Overlay */}
+          {loupeEnabled && loupePos.visible ? (
+            <div
+              aria-hidden
+              className="pointer-events-none absolute z-30 h-44 w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-2 border-ochre/85 bg-void shadow-[0_24px_60px_rgba(0,0,0,0.95),inset_0_0_24px_rgba(0,0,0,0.55)]"
+              style={{
+                left: `${loupePos.x}%`,
+                top: `${loupePos.y}%`,
+              }}
+            >
+              <div
+                className="h-full w-full"
+                style={{
+                  backgroundImage: `url("${loupeImgSrc}")`,
+                  backgroundRepeat: "no-repeat",
+                  backgroundSize: `${LOUPE_ZOOM * 100}%`,
+                  backgroundPosition: `${loupeBgX}% ${loupeBgY}%`,
+                  transform: orientation === "reversed" ? "rotate(180deg)" : undefined,
+                }}
+              />
+              <div className="absolute inset-0 rounded-full ring-1 ring-inset ring-white/15" />
+            </div>
+          ) : null}
         </div>
       </div>
-      <figcaption className="mt-7 max-w-md px-2 text-center">
+
+      {/* Stage toolbar + caption */}
+      <figcaption className="mt-6 flex flex-col items-center gap-3 px-2 text-center">
         <span className="block font-mono text-[10px] leading-relaxed tracking-wide text-faint">
           {metaLine}
         </span>
+
+        {onToggleLoupe ? (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              aria-pressed={loupeEnabled}
+              onClick={onToggleLoupe}
+              className={[
+                "border px-3 py-1 font-mono text-[10px] uppercase tracking-wider transition",
+                loupeEnabled
+                  ? "border-ochre bg-inset text-ochre"
+                  : "border-line bg-panel/80 text-muted hover:border-line-strong hover:text-bone",
+              ].join(" ")}
+            >
+              {loupeEnabled ? "◉ Loupe 2.4× Active (Z)" : "◎ Archival Loupe (Z)"}
+            </button>
+          </div>
+        ) : null}
+
         {interactive && !reduced && !coarsePointer ? (
-          <span className="mt-3 block font-mono text-[9px] uppercase tracking-label text-faint/80">
-            Move to tilt · click to reverse
+          <span className="block font-mono text-[9px] uppercase tracking-label text-faint/80">
+            {loupeEnabled
+              ? "Hover scan to inspect 1920s ink detail · Z to exit"
+              : "Move to tilt · click or R to reverse · ←/→ browse"}
           </span>
         ) : null}
         {interactive && !reduced && coarsePointer ? (
-          <span className="mt-3 block font-mono text-[9px] uppercase tracking-label text-faint/80">
+          <span className="block font-mono text-[9px] uppercase tracking-label text-faint/80">
             Drag to tilt · use Upright / Reversed for orientation
-          </span>
-        ) : null}
-        {interactive && reduced ? (
-          <span className="mt-3 block font-mono text-[9px] uppercase tracking-label text-faint/80">
-            Enter or Space to reverse
           </span>
         ) : null}
       </figcaption>

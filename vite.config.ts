@@ -7,4 +7,19 @@ export default defineConfig({
   // ::1 here, so anything probing 127.0.0.1 (readiness checks, some tooling) gets a refusal
   // from a server that is plainly running. Production output is unaffected.
   server: { host: "127.0.0.1" },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes("node_modules/react") || id.includes("node_modules/react-router")) {
+            return "vendor-react";
+          }
+          if (id.includes("src/data/cards.json")) {
+            return "tarot-dataset";
+          }
+          return undefined;
+        },
+      },
+    },
+  },
 });

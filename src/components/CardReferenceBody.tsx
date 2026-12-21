@@ -2,9 +2,13 @@ import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CardStage } from "./CardStage";
+import { soundscape } from "../lib/audio/soundscape";
 import {
+  ELEMENT_THEMES,
   formatArcanaHeading,
+  formatMajorRoman,
   formatReferenceMetaLine,
+  getCardElement,
   getResolvedRelationshipGroups,
   type TarotCard,
   type TarotOrientation,
@@ -39,7 +43,7 @@ function StudyDisclosure({ title, subtitle, children, defaultOpen = false }: Stu
   return (
     <details
       open={defaultOpen}
-      className="group border border-line bg-panel text-left motion-safe:transition-colors motion-safe:duration-200 hover:border-line-strong"
+      className="obsidian-panel group text-left motion-safe:transition-colors motion-safe:duration-200 hover:border-line-strong"
     >
       <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 space-y-1">
@@ -134,6 +138,8 @@ type CardReferenceBodyProps = {
   syncOrientationInUrl?: boolean;
   /** Fixed orientation when not syncing to URL (e.g. embedded previews). */
   orientation?: TarotOrientation;
+  loupeEnabled?: boolean;
+  onToggleLoupe?: () => void;
 };
 
 export function CardReferenceBody({
@@ -141,6 +147,8 @@ export function CardReferenceBody({
   backSearch,
   syncOrientationInUrl = false,
   orientation: orientationProp,
+  loupeEnabled = false,
+  onToggleLoupe,
 }: CardReferenceBodyProps) {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -151,6 +159,9 @@ export function CardReferenceBody({
 
   function setOrientation(next: TarotOrientation) {
     if (!syncOrientationInUrl) return;
+    if (next !== activeOrientation) {
+      soundscape.playCardFlip(card.arcana === "major");
+    }
     const nextParams = new URLSearchParams(searchParams);
     if (next === "reversed") nextParams.set(ORIENTATION_PARAM, "reversed");
     else nextParams.delete(ORIENTATION_PARAM);
@@ -256,6 +267,8 @@ export function CardReferenceBody({
           orientation={activeOrientation}
           metaLine={formatReferenceMetaLine(card)}
           className="max-w-[min(380px,86vw)] lg:max-w-[390px]"
+          loupeEnabled={loupeEnabled}
+          onToggleLoupe={onToggleLoupe}
           onOrientationCycle={syncOrientationInUrl ? cycleOrientation : undefined}
         />
       </aside>
@@ -265,17 +278,30 @@ export function CardReferenceBody({
         {/* Card Heading */}
         <header className="space-y-3 border-b border-line pb-8">
           <p className="font-mono text-[11px] uppercase tracking-label text-ochre/90">
-            {formatArcanaHeading(card)}
+            {card.arcana === "major" && card.number != null
+              ? `${formatArcanaHeading(card)} · ${formatMajorRoman(card.number)}`
+              : formatArcanaHeading(card)}
           </p>
           <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] font-medium leading-[0.98] tracking-tight text-balance text-bone">
             {card.name}
           </h1>
           {hasCorrespondences && km ? (
             <div className="flex flex-wrap gap-2 pt-2">
-              {[km.element, km.astrology, km.hebrewLetter].filter(hasText).map((tag) => (
+              {(() => {
+                const el = getCardElement(card);
+                const elTheme = el ? ELEMENT_THEMES[el] : null;
+                return elTheme ? (
+                  <span
+                    className={`border bg-panel/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${elTheme.borderClass} ${elTheme.textClass}`}
+                  >
+                    {elTheme.sigil} {km.element || elTheme.label}
+                  </span>
+                ) : null;
+              })()}
+              {[km.astrology, km.hebrewLetter].filter(hasText).map((tag) => (
                 <span
                   key={tag}
-                  className="border border-line bg-panel px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-muted"
+                  className="obsidian-chip px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-muted"
                 >
                   {tag}
                 </span>
@@ -285,7 +311,7 @@ export function CardReferenceBody({
         </header>
 
         {/* Primary Reading Panel */}
-        <section className="border border-line bg-panel p-5 sm:p-7" aria-label="Card reading">
+        <section className="obsidian-panel p-5 sm:p-7" aria-label="Card reading">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0 space-y-1">
               <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">

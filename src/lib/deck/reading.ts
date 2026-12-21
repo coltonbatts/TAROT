@@ -38,6 +38,23 @@ export function normalizeSeed(raw: string | number | null | undefined, fallback:
   return Math.abs(Math.trunc(n)) % (MAX_SEED + 1);
 }
 
+/**
+ * Deterministic FNV-1a 32-bit hash so a user can type a custom seed phrase
+ * (e.g. "winter solstice" or a date/question) and reproduce the exact same deal.
+ */
+export function hashSeedPhrase(input: string): number {
+  const trimmed = input.trim();
+  if (/^\d+$/.test(trimmed)) {
+    return normalizeSeed(trimmed, 1);
+  }
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < trimmed.length; i++) {
+    hash ^= trimmed.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
 export function randomSeed(): number {
   return Math.floor(Math.random() * (MAX_SEED + 1));
 }
@@ -87,7 +104,13 @@ export function readingQuery(seed: number, spreadId: SpreadId, reversals: boolea
 }
 
 export function isSpreadId(value: string | null | undefined): value is SpreadId {
-  return value === "draw" || value === "journey" || value === "house";
+  return (
+    value === "draw" ||
+    value === "journey" ||
+    value === "mirror" ||
+    value === "house" ||
+    value === "celtic"
+  );
 }
 
 export { DEFAULT_SPREAD_ID };

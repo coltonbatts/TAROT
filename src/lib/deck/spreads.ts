@@ -7,7 +7,7 @@
  * so a spread speaks in the same register as the card pages.
  */
 
-export type SpreadId = "draw" | "journey" | "house";
+export type SpreadId = "draw" | "journey" | "mirror" | "house" | "celtic";
 
 export type SpreadPosition = {
   label: string;
@@ -39,6 +39,17 @@ export const SPREADS: Spread[] = [
     ],
   },
   {
+    id: "mirror",
+    name: "The Mirror",
+    note: "Four lenses for psychological and relational inquiry — conscious, shadow, bridge, synthesis.",
+    positions: [
+      { label: "Surface", question: "What you are consciously presenting or holding." },
+      { label: "Shadow", question: "What operates beneath awareness or resists naming." },
+      { label: "The Bridge", question: "What connects the two poles without collapsing either." },
+      { label: "Integration", question: "What clarity emerges when both sides are seen." },
+    ],
+  },
+  {
     id: "house",
     name: "The House",
     note: "Five rooms. Read the whole layout before reading any single card.",
@@ -48,6 +59,23 @@ export const SPREADS: Spread[] = [
       { label: "Foundation", question: "What underneath has always been true." },
       { label: "Counsel", question: "What to do that has not been done." },
       { label: "Outcome", question: "What it becomes if nothing else changes." },
+    ],
+  },
+  {
+    id: "celtic",
+    name: "Celtic Cross",
+    note: "Ten-card classical architecture — a six-card cruciform heart flanked by a four-card staff of trajectory.",
+    positions: [
+      { label: "Present", question: "The heart of the matter right now." },
+      { label: "Crossing", question: "The force intersecting or challenging the center." },
+      { label: "Foundation", question: "The deep root and unstated origin beneath the situation." },
+      { label: "Recent Past", question: "What is receding yet still echoing into today." },
+      { label: "Crown", question: "The highest aim, ideal, or conscious horizon above." },
+      { label: "Near Future", question: "What approaches immediately on the current vector." },
+      { label: "Self", question: "Your stance, agency, and inner posture in the matter." },
+      { label: "Environment", question: "External currents, allies, and surrounding pressures." },
+      { label: "Hopes & Fears", question: "The hidden wish intertwined with the quiet dread." },
+      { label: "Resolution", question: "The culminating trajectory if all forces run their course." },
     ],
   },
 ];

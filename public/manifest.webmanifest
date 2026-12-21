@@ -1,0 +1,17 @@
+{
+  "name": "Tarot — Editorial Reference & Reading Table",
+  "short_name": "Tarot",
+  "description": "1920s Pamela Colman Smith deck archive, deterministic reading table, interactive Tree of Life & constellation atlas, and attributed Golden Dawn study system.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050507",
+  "theme_color": "#050507",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
