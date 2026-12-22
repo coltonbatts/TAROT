@@ -60,7 +60,7 @@ export function HomePage() {
   useWash(open ? card.slug : null);
 
   useEffect(() => {
-    document.title = "Magpie Tarot";
+    document.title = "Magpie’s Tarot";
   }, []);
 
   // The library used to live here. Keep its saved searches and filters working.

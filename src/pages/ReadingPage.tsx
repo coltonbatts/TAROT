@@ -159,7 +159,7 @@ export function ReadingPage() {
   }, [optionsOpen]);
 
   useEffect(() => {
-    document.title = `${spread.name} · Magpie Tarot`;
+    document.title = `${spread.name} · Magpie’s Tarot`;
   }, [spread.name]);
 
   // "See saved readings" elsewhere links straight to the list.

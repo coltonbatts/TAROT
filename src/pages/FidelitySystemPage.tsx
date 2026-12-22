@@ -112,7 +112,7 @@ export function FidelitySystemPage() {
   const [gdFilter, setGdFilter] = useState("");
 
   useEffect(() => {
-    document.title = "Study · Magpie Tarot";
+    document.title = "Study · Magpie’s Tarot";
   }, []);
 
   // Track active section as user scrolls

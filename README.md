@@ -1,4 +1,4 @@
-# Magpie Tarot
+# Magpie’s Tarot
 
 A visual tarot site built around the 1920s Pamela Colman Smith deck. React, TypeScript, Tailwind CSS, Vite.
 

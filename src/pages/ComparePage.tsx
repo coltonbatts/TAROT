@@ -169,7 +169,7 @@ export function ComparePage() {
   }, [cards]);
 
   useEffect(() => {
-    document.title = cards.length >= 2 ? `Compare · ${cards.length} cards · Magpie Tarot` : "Compare · Magpie Tarot";
+    document.title = cards.length >= 2 ? `Compare · ${cards.length} cards · Magpie’s Tarot` : "Compare · Magpie’s Tarot";
   }, [cards.length]);
 
   return (

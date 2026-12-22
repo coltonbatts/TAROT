@@ -34,7 +34,7 @@ export function CardDetailPage() {
   }, [card]);
 
   useEffect(() => {
-    document.title = card ? `${card.name} · Magpie Tarot` : "Card not found · Magpie Tarot";
+    document.title = card ? `${card.name} · Magpie’s Tarot` : "Card not found · Magpie’s Tarot";
   }, [card]);
 
   useWash(card?.slug);

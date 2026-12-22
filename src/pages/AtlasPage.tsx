@@ -170,7 +170,7 @@ export function AtlasPage() {
   const selectedNode = nodeBySlug.get(selectedSlug) ?? nodes[0]!;
 
   useEffect(() => {
-    document.title = mode === "tree" ? "Tree of Life · Atlas · Magpie Tarot" : "Constellation · Atlas · Magpie Tarot";
+    document.title = mode === "tree" ? "Tree of Life · Atlas · Magpie’s Tarot" : "Constellation · Atlas · Magpie’s Tarot";
   }, [mode]);
 
   useEffect(() => {

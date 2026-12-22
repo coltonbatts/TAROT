@@ -32,7 +32,7 @@ export function SiteHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
   return (
     <header className="relative z-40">
       <div className="mx-auto flex h-[72px] w-full max-w-[1400px] items-center justify-between gap-2 px-4 sm:px-8">
-        <Link to="/" aria-label="Magpie, home" className="group flex shrink-0 items-center gap-2.5">
+        <Link to="/" aria-label="Magpie’s Tarot, home" className="group flex shrink-0 items-center gap-2.5">
           <img
             src="/art/magpie-small.webp"
             alt=""
@@ -40,8 +40,9 @@ export function SiteHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
             height={35}
             className="transition-transform duration-500 group-hover:-rotate-6"
           />
-          <span className="hidden font-display text-[26px] leading-none min-[400px]:block">
-            Magpie
+          <span className="hidden font-display text-[17px] leading-none min-[400px]:block min-[640px]:whitespace-nowrap min-[640px]:text-[26px]">
+            Magpie’s <br className="min-[640px]:hidden" />
+            Tarot
           </span>
         </Link>
 

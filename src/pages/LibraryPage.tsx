@@ -56,7 +56,7 @@ export function LibraryPage() {
   const element = rawElement && ALL_ELEMENTS.includes(rawElement) ? rawElement : "all";
 
   useEffect(() => {
-    document.title = "Cards · Magpie Tarot";
+    document.title = "Cards · Magpie’s Tarot";
   }, []);
 
   useEffect(() => {

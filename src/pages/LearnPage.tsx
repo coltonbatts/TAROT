@@ -77,7 +77,7 @@ const H2 = "font-display text-[clamp(1.9rem,4vw,3rem)] leading-[1.05]";
 
 export function LearnPage() {
   useEffect(() => {
-    document.title = "Learn · Magpie Tarot";
+    document.title = "Learn · Magpie’s Tarot";
   }, []);
 
   return (
