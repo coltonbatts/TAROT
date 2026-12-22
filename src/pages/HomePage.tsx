@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { CardArt, FlipCard } from "../components/CardArt";
+import { CardMeaning } from "../components/CardMeaning";
+import { CardPicker } from "../components/CardPicker";
+import { OrientationToggle } from "../components/OrientationToggle";
 import { soundscape } from "../lib/audio/soundscape";
-import { getCardBySlug, type TarotCard } from "../lib/tarot";
+import { getSpread } from "../lib/deck/spreads";
+import { getCardBySlug, type TarotCard, type TarotOrientation } from "../lib/tarot";
 import { dailyCard, useToday } from "../lib/ui/daily";
+import { addToJournal, loadJournal, persistJournal, savedToday } from "../lib/ui/journal";
+import { formatOwnCards, parseOwnCards } from "../lib/ui/ownCards";
 import { useWash } from "../lib/ui/useWash";
-import { keywordsBeside } from "../lib/ui/words";
 
 const DAILY_KEY = "magpie.daily.v1";
 
@@ -37,15 +42,21 @@ function turnedOn(day: number): boolean {
 }
 
 export function HomePage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { search } = useLocation();
   const day = useToday();
-  const card = useMemo(() => dailyCard(day), [day]);
-  const { keywords, summary: reading } = card.meanings.upright;
-  const words = keywordsBeside(keywords, reading);
+  // `?mine=the-star:r` shows a card drawn from the visitor's own deck instead of today's.
+  const own = parseOwnCards(searchParams.get("mine") ?? "", 1)[0] ?? null;
+  const mine = formatOwnCards([own]);
+  const daily = useMemo(() => dailyCard(day), [day]);
+  const card = own?.card ?? daily;
+  const orientation: TarotOrientation = own?.orientation ?? "upright";
+  const [picking, setPicking] = useState(false);
+  const [saved, setSaved] = useState<{ mine: string; ok: boolean } | null>(null);
+  const saveState = saved?.mine === mine ? saved : null;
   // Remember which day was turned, so a new day always starts face down.
   const [openDay, setOpenDay] = useState(() => (turnedOn(day) ? day : null));
-  const open = openDay === day;
+  const open = own !== null || openDay === day;
   useWash(open ? card.slug : null);
 
   useEffect(() => {
@@ -57,7 +68,39 @@ export function HomePage() {
     return <Navigate to={{ pathname: "/cards", search }} replace />;
   }
 
+  const showOwn = (next: TarotCard, way: TarotOrientation) => {
+    const params = { mine: formatOwnCards([{ card: next, orientation: way }]) };
+    setSearchParams(params, { replace: own !== null });
+  };
+
+  const pick = (next: TarotCard) => {
+    soundscape.playCardFlip(next.arcana === "major");
+    showOwn(next, "upright");
+    setPicking(false);
+    window.scrollTo({ top: 0 });
+  };
+
+  const save = () => {
+    if (!own) return;
+    const entry = {
+      id: `own-${Date.now()}`,
+      savedAt: savedToday(),
+      seed: 0,
+      spreadId: "draw" as const,
+      spreadName: getSpread("draw").name,
+      reversed: false,
+      question: "",
+      cards: [`${own.card.name}${own.orientation === "reversed" ? " (rev)" : ""}`],
+      mine,
+    };
+    setSaved({ mine, ok: persistJournal(addToJournal(entry, loadJournal())) });
+  };
+
   const flip = () => {
+    if (own) {
+      setPicking(true);
+      return;
+    }
     soundscape.playCardFlip(card.arcana === "major");
     const next = !open;
     setOpenDay(next ? day : null);
@@ -77,22 +120,35 @@ export function HomePage() {
             open ? "text-2xl" : "text-[clamp(2.25rem,5vw,3.75rem)]"
           }`}
         >
-          Your card for today
+          {own ? "Your card" : "Your card for today"}
         </h1>
 
         <div
           className={`mt-6 flex w-full max-w-5xl flex-col items-center md:mt-7 md:flex-row md:justify-center ${
-            open ? "gap-7 md:gap-16" : ""
+            open ? "gap-7 md:items-start md:gap-12 lg:gap-16" : ""
           }`}
         >
-          <div className="w-[min(58vw,calc((100dvh-400px)*0.585),300px)] min-w-[190px] shrink-0 md:w-[min(calc((100dvh-385px)*0.585),320px)] md:min-w-[230px]">
+          <div
+            className={`shrink-0 transition-[width] duration-700 ${
+              open
+                ? "w-[min(44vw,220px)] md:sticky md:top-6"
+                : "w-[min(58vw,calc((100dvh-440px)*0.585),300px)] min-w-[180px]"
+            } md:w-[min(calc((100dvh-385px)*0.585),320px)] md:min-w-[230px]`}
+          >
             <FlipCard
-              key={day}
+              key={own ? own.card.slug : day}
               card={card}
               open={open}
               onFlip={flip}
+              reversed={orientation === "reversed"}
               large
-              label={open ? `${card.name}. Turn face down` : "Turn over your card for today"}
+              label={
+                own
+                  ? `${card.name}. Change card`
+                  : open
+                    ? `${card.name}. Turn face down`
+                    : "Turn over your card for today"
+              }
               className="transition-transform duration-500 hover:-translate-y-1.5"
             />
           </div>
@@ -107,31 +163,84 @@ export function HomePage() {
           >
             <div className="min-h-0 min-w-0 overflow-hidden">
               {open ? (
-                <div className="text-center md:w-[400px] md:text-left">
-                  <h2 className="font-display text-[clamp(2.5rem,5.5vw,4.25rem)] leading-[1.02]">
+                <div className="px-1 pb-1 md:w-[min(480px,48vw)]">
+                  <h2 className="text-center font-display text-[clamp(2.5rem,5.5vw,4.25rem)] leading-[1.02] md:text-left">
                     {card.name}
                   </h2>
-                  <p className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-lg font-semibold md:justify-start">
-                    {words.map((k) => (
-                      <span key={k}>{k}</span>
-                    ))}
-                  </p>
-                  <p className="mt-3 text-lg leading-relaxed">{reading}</p>
-                  <div className="mt-6 flex flex-wrap justify-center gap-3 py-1 md:-mx-1 md:px-1 md:justify-start">
-                    <Link to={`/cards/${card.slug}`} className="btn btn-ink">
-                      See the full card
-                    </Link>
-                    <Link to="/reading" className="btn">
-                      Do a reading
+                  {own ? (
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 md:justify-start">
+                      <OrientationToggle
+                        value={orientation}
+                        onChange={(way) => {
+                          soundscape.playTick();
+                          showOwn(own.card, way);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setPicking(true)}
+                        className="min-h-10 font-semibold underline decoration-2 underline-offset-4"
+                      >
+                        Change card
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="mt-4 text-center md:text-left">
+                      <button
+                        type="button"
+                        onClick={() => setPicking(true)}
+                        className="btn btn-ink"
+                      >
+                        Use my own card
+                      </button>
+                    </div>
+                  )}
+                  <div className="mt-5">
+                    <CardMeaning card={card} orientation={orientation} />
+                  </div>
+                  <div className="mt-7 flex flex-wrap gap-3">
+                    {own ? (
+                      <>
+                        {saveState?.ok ? (
+                          <Link to="/reading?spread=draw&mine=#saved" className="btn btn-ink">
+                            Saved. See all
+                          </Link>
+                        ) : (
+                          <button type="button" onClick={save} className="btn btn-ink">
+                            Save reading
+                          </button>
+                        )}
+                        <Link to="/" className="btn">
+                          Back to today’s card
+                        </Link>
+                      </>
+                    ) : null}
+                    <Link
+                      to={`/cards/${card.slug}${orientation === "reversed" ? "?orientation=reversed" : ""}`}
+                      className="btn"
+                    >
+                      Explore this card
                     </Link>
                   </div>
+                  {saveState && !saveState.ok ? (
+                    <p role="alert" className="mt-3">
+                      This browser wouldn’t save it. Private browsing can cause that.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
             </div>
           </div>
         </div>
 
-        {!open ? <p className="mt-6 text-lg font-medium">Tap the card to turn it over</p> : null}
+        {!open ? (
+          <div className="mt-5 flex flex-col items-center gap-3">
+            <p className="text-lg font-medium">Tap the card to turn it over</p>
+            <button type="button" onClick={() => setPicking(true)} className="btn btn-ink">
+              Use my own card
+            </button>
+          </div>
+        ) : null}
       </section>
 
       <Link
@@ -160,6 +269,15 @@ export function HomePage() {
           );
         })}
       </Link>
+
+      {picking ? (
+        <CardPicker
+          label="From your own deck"
+          used={[]}
+          onPick={pick}
+          onClose={() => setPicking(false)}
+        />
+      ) : null}
     </div>
   );
 }

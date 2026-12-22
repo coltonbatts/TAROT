@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CardArt } from "./CardArt";
+import { CardMeaning } from "./CardMeaning";
+import { OrientationToggle } from "./OrientationToggle";
 import { CardStage } from "./CardStage";
 import { getCardSymbols, SymbolCrop, type CardSymbol } from "./SymbolCrop";
 import { soundscape } from "../lib/audio/soundscape";
@@ -11,7 +13,6 @@ import {
   type TarotOrientation,
 } from "../lib/tarot";
 import type { FidelityMajorCard } from "../lib/tarot/fidelityTypes";
-import { keywordsBeside } from "../lib/ui/words";
 import { tarotCardDetailPath } from "../lib/tarot/thumbnailPath";
 
 const AttributedMajorDetailLazy = lazy(() =>
@@ -20,14 +21,6 @@ const AttributedMajorDetailLazy = lazy(() =>
 
 function hasText(value: string | undefined | null): boolean {
   return Boolean(value && value.trim());
-}
-
-/** Split dataset `detailed` text on blank lines into paragraphs for reading. */
-function meaningParagraphs(text: string): string[] {
-  return text
-    .split(/\n\s*\n/)
-    .map((p) => p.trim().replace(/\n/g, " "))
-    .filter(Boolean);
 }
 
 type StudyDisclosureProps = {
@@ -82,35 +75,6 @@ function CardLinkList({ cards, backSearch }: CardLinkListProps) {
 }
 
 const ORIENTATION_PARAM = "orientation";
-
-type OrientationToggleProps = {
-  value: TarotOrientation;
-  onChange: (next: TarotOrientation) => void;
-};
-
-function OrientationToggle({ value, onChange }: OrientationToggleProps) {
-  return (
-    <div
-      className="inline-flex rounded-full border border-bone/30 p-1"
-      role="group"
-      aria-label="Which way up"
-    >
-      {(["upright", "reversed"] as const).map((o) => (
-        <button
-          key={o}
-          type="button"
-          aria-pressed={value === o}
-          onClick={() => onChange(o)}
-          className={`min-h-10 rounded-full px-5 text-[15px] font-semibold transition-colors ${
-            value === o ? "bg-bone text-panel" : "hover:bg-bone/10"
-          }`}
-        >
-          {o === "upright" ? "Upright" : "Reversed"}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 type CardReferenceBodyProps = {
   card: TarotCard;
@@ -200,8 +164,6 @@ export function CardReferenceBody({
     relationships.previous.length > 0 ||
     relationships.next.length > 0;
 
-  const activeMeaning = card.meanings[activeOrientation];
-  const keywords = keywordsBeside(activeMeaning.keywords, activeMeaning.summary, 4);
   const km = card.knowledgeMetadata;
   const hasCorrespondences = Boolean(
     km &&
@@ -216,10 +178,6 @@ export function CardReferenceBody({
   const hasSymbolismSemantics = Boolean(
     sem && (hasText(sem.interpretation) || sem.imagery.length > 0),
   );
-  const detailedDiffersFromSummary =
-    hasText(activeMeaning.detailed) &&
-    activeMeaning.detailed.trim() !== activeMeaning.summary.trim();
-
   const hasGrammarSection =
     hasText(card.archetype) ||
     hasText(card.numerology) ||
@@ -249,21 +207,14 @@ export function CardReferenceBody({
       <div className="min-w-0">
         <h1 className="font-display text-[clamp(2.75rem,6.5vw,5.25rem)] leading-[0.98]">{card.name}</h1>
 
-        {keywords.length > 0 ? (
-          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-lg font-semibold" aria-label="Keywords">
-            {keywords.map((kw) => (
-              <li key={kw}>{kw}</li>
-            ))}
-          </ul>
-        ) : null}
-        {hasText(activeMeaning.summary) ? (
-          <p className="mt-3 max-w-[34rem] text-xl leading-relaxed">{activeMeaning.summary}</p>
-        ) : null}
         {syncOrientationInUrl ? (
           <div className="mt-6">
             <OrientationToggle value={activeOrientation} onChange={setOrientation} />
           </div>
         ) : null}
+        <div className="mt-6">
+          <CardMeaning card={card} orientation={activeOrientation} />
+        </div>
 
         {cardSymbols.length > 0 ? (
           <section aria-label="Look closer" className="mt-12">
@@ -302,15 +253,6 @@ export function CardReferenceBody({
         ) : null}
 
         <div className="mt-12 border-t border-bone/20">
-          {hasText(activeMeaning.detailed) && detailedDiffersFromSummary ? (
-            <StudyDisclosure title="Full meaning">
-              <div className="max-w-prose space-y-4 text-lg leading-relaxed">
-                {meaningParagraphs(activeMeaning.detailed).map((para, i) => (
-                  <p key={i}>{para}</p>
-                ))}
-              </div>
-            </StudyDisclosure>
-          ) : null}
         {hasSymbolismSemantics && sem ? (
           <StudyDisclosure title="Symbolism">
             <div className="max-w-prose space-y-5 text-base leading-relaxed text-bone/85">

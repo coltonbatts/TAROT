@@ -13,3 +13,11 @@ export function keywordsBeside(keywords: string[], sentence: string, max = 3): s
   const text = sentence.toLowerCase();
   return words.every((w) => text.includes(w.toLowerCase())) ? [] : words;
 }
+
+/** Split a long meaning on blank lines into paragraphs for reading. */
+export function meaningParagraphs(text: string): string[] {
+  return text
+    .split(/\n\s*\n/)
+    .map((p) => p.trim().replace(/\n/g, " "))
+    .filter(Boolean);
+}

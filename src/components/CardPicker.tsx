@@ -49,7 +49,7 @@ export function CardPicker({ label, used, onPick, onClose }: CardPickerProps) {
   return (
     <dialog
       ref={dialogRef}
-      aria-label={`Choose your card for ${label}`}
+      aria-label={`Which card did you draw? ${label}`}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

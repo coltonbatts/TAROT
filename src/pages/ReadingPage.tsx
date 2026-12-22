@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { CardPicker } from "../components/CardPicker";
 import { CloseIcon, OptionsIcon, SpreadPicture, SuitIcon } from "../components/Icons";
 import { ReadingPanel } from "../components/ReadingPanel";
@@ -31,6 +31,13 @@ import {
   readOwnCard,
   type OwnCard,
 } from "../lib/ui/ownCards";
+import {
+  addToJournal,
+  loadJournal,
+  persistJournal,
+  savedToday,
+  type SavedReading,
+} from "../lib/ui/journal";
 import { useWash } from "../lib/ui/useWash";
 
 /** What a table full of one element is about, in plain words. */
@@ -46,41 +53,6 @@ const ELEMENT_WORDS: Record<CanonicalElement, { name: string; about: string }> =
   air: { name: "Thought", about: "This one is about thoughts, words and decisions." },
   earth: { name: "Everyday life", about: "This one is about work, money, home and health." },
 };
-
-const JOURNAL_KEY = "tarot.journal.v1";
-
-type SavedReading = {
-  id: string;
-  savedAt: string;
-  seed: number;
-  spreadId: SpreadId;
-  spreadName: string;
-  reversed: boolean;
-  question: string;
-  notes?: string;
-  cards: string[];
-  /** Cards from the visitor's own deck, as they appear in the link. */
-  mine?: string;
-};
-
-function loadJournal(): SavedReading[] {
-  try {
-    const raw = window.localStorage.getItem(JOURNAL_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function persistJournal(entries: SavedReading[]) {
-  try {
-    window.localStorage.setItem(JOURNAL_KEY, JSON.stringify(entries.slice(0, 40)));
-  } catch {
-    /* ignore storage quota errors */
-  }
-}
 
 export function ReadingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -189,6 +161,13 @@ export function ReadingPage() {
   useEffect(() => {
     document.title = `${spread.name} · Magpie Tarot`;
   }, [spread.name]);
+
+  // "See saved readings" elsewhere links straight to the list.
+  const { hash } = useLocation();
+  const savedRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (hash === "#saved") savedRef.current?.scrollIntoView();
+  }, [hash]);
 
   const totalCards = spread.positions.length;
   const allRevealed = revealedIndices.length === totalCards && totalCards > 0;
@@ -319,11 +298,7 @@ export function ReadingPage() {
   const saveToJournal = useCallback(() => {
     const entry: SavedReading = {
       id: `${seed}-${spreadId}-${reversed ? "r" : "u"}-${Date.now()}`,
-      savedAt: new Date().toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      }),
+      savedAt: savedToday(),
       seed: isOwn ? 0 : seed,
       spreadId,
       spreadName: spread.name,
@@ -335,19 +310,7 @@ export function ReadingPage() {
       ),
       ...(isOwn ? { mine } : {}),
     };
-    const next = [
-      entry,
-      ...journal.filter(
-        (j) =>
-          !(isOwn
-            ? // The same card can turn up on another night, so only replace today's.
-              j.mine === mine && j.spreadId === spreadId && j.savedAt === entry.savedAt
-            : j.mine === undefined &&
-              j.seed === seed &&
-              j.spreadId === spreadId &&
-              j.reversed === reversed),
-      ),
-    ];
+    const next = addToJournal(entry, journal);
     setJournal(next);
     persistJournal(next);
     setSavedFeedback(true);
@@ -564,16 +527,22 @@ export function ReadingPage() {
         <p className="mt-8 text-center font-display text-2xl sm:text-3xl">{question.trim()}</p>
       ) : null}
 
-      <div className="mt-8 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14">
-        <SpreadTable
-          key={dealKey}
-          spreadId={spreadId}
-          drawn={slots}
-          turned={revealedIndices}
-          current={current}
-          onSelect={selectCard}
-        />
-        <div ref={panelRef} className="scroll-mb-6">
+      <div
+        className={`mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14 ${
+          current === null ? "items-center" : "items-start"
+        }`}
+      >
+        <div className="lg:sticky lg:top-6">
+          <SpreadTable
+            key={dealKey}
+            spreadId={spreadId}
+            drawn={slots}
+            turned={revealedIndices}
+            current={current}
+            onSelect={selectCard}
+          />
+        </div>
+        <div ref={panelRef} className="scroll-mt-5">
           <ReadingPanel
             drawn={current != null ? (slots[current] ?? undefined) : undefined}
             total={totalCards}
@@ -717,7 +686,12 @@ export function ReadingPage() {
       ) : null}
 
       {journal.length > 0 ? (
-        <section aria-label="Saved readings" className="mt-14">
+        <section
+          id="saved"
+          ref={savedRef}
+          aria-label="Saved readings"
+          className="mt-14 scroll-mt-6"
+        >
           <div className="flex items-center justify-between gap-4">
             <h2 className="font-display text-3xl">Saved readings</h2>
             <button type="button" onClick={exportJournalJson} className="btn">

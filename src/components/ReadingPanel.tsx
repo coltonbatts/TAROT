@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { CardArt } from "./CardArt";
 import type { DrawnCard } from "../lib/deck/reading";
-import { keywordsBeside } from "../lib/ui/words";
+import { CardMeaning } from "./CardMeaning";
+import { OrientationToggle } from "./OrientationToggle";
 
 type ReadingPanelProps = {
   drawn?: DrawnCard;
@@ -36,7 +37,6 @@ export function ReadingPanel({ drawn, total, onNext, showArt, own }: ReadingPane
     );
   }
 
-  const keywords = keywordsBeside(drawn.keywords, drawn.reading);
   const reversed = drawn.orientation === "reversed";
   return (
     <div aria-live="polite">
@@ -52,25 +52,10 @@ export function ReadingPanel({ drawn, total, onNext, showArt, own }: ReadingPane
       </h2>
       {own ? (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-          <div
-            role="group"
-            aria-label="How it landed"
-            className="flex rounded-full border border-bone/30 p-1"
-          >
-            {[false, true].map((value) => (
-              <button
-                key={String(value)}
-                type="button"
-                aria-pressed={reversed === value}
-                onClick={() => own.onReversed(value)}
-                className={`min-h-10 rounded-full px-4 text-[15px] font-semibold transition-colors ${
-                  reversed === value ? "bg-bone text-panel" : "hover:bg-bone/10"
-                }`}
-              >
-                {value ? "Reversed" : "Upright"}
-              </button>
-            ))}
-          </div>
+          <OrientationToggle
+            value={drawn.orientation}
+            onChange={(o) => own.onReversed(o === "reversed")}
+          />
           <button
             type="button"
             onClick={own.onChange}
@@ -81,14 +66,9 @@ export function ReadingPanel({ drawn, total, onNext, showArt, own }: ReadingPane
         </div>
       ) : null}
       {reversed && !own ? <p className="mt-1.5 font-semibold text-blood">Reversed</p> : null}
-      {keywords.length ? (
-        <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-lg font-semibold">
-          {keywords.map((k) => (
-            <span key={k}>{k}</span>
-          ))}
-        </p>
-      ) : null}
-      <p className="mt-3 text-lg leading-relaxed">{drawn.reading}</p>
+      <div className="mt-5">
+        <CardMeaning card={drawn.card} orientation={drawn.orientation} />
+      </div>
       <div className="mt-6 flex flex-wrap gap-2.5">
         {onNext ? (
           <button type="button" onClick={onNext} className="btn btn-ink">

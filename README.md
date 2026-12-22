@@ -4,7 +4,7 @@ A visual tarot site built around the 1920s Pamela Colman Smith deck. React, Type
 
 ## Where everything lives
 
-- **Home (`/`)**: today's card, face down until you turn it. The page takes on the card's color.
+- **Home (`/`)**: today's card, face down until you turn it. The page takes on the card's color. The full reading appears as soon as it turns. **Use my own card** reads one drawn from a physical deck instead (`/?mine=the-star:r`).
 - **Read (`/reading`)**: five spreads on a table. Turn a card and its meaning appears beside it. Every deal is reproducible from its link (`?s=seed&spread=journey&rev=1`). Question, reversed cards and dealing from a word are in the options menu. Readings can be saved, copied or shared. **Use my own cards** reads cards drawn from a physical deck: `?spread=journey&mine=the-star,death:r,two-of-cups` (one per position, blank if empty, `:r` for reversed).
 - **Cards (`/cards`)**: the whole deck, by suit or search. `?q=`, `?category=` and `?element=` can be linked; the same parameters on `/` redirect here.
 - **A card (`/cards/:slug`)**: large art, a short meaning, three close-ups that light up on the card, and the study material folded away below. Keys: `←` `→` `R` `Z` `C`.
