@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CardReferenceBody } from "../components/CardReferenceBody";
 import { soundscape } from "../lib/audio/soundscape";
-import { applyAmbientAura, getCardBySlug, getCardElement, tarotCards } from "../lib/tarot";
+import { ArrowIcon } from "../components/Icons";
+import { useWash } from "../lib/ui/useWash";
+import { getCardBySlug, tarotCards } from "../lib/tarot";
 
 export function CardDetailPage() {
   const { slug } = useParams();
@@ -18,34 +20,24 @@ export function CardDetailPage() {
   }, [searchParams]);
 
   const backToLibrary = {
-    pathname: "/",
+    pathname: "/cards",
     search: librarySearch ? `?${librarySearch}` : "",
   };
 
-  const { prevCard, nextCard, deckIndex } = useMemo(() => {
-    if (!card) return { prevCard: undefined, nextCard: undefined, deckIndex: -1 };
+  const { prevCard, nextCard } = useMemo(() => {
+    if (!card) return { prevCard: undefined, nextCard: undefined };
     const idx = tarotCards.findIndex((c) => c.slug === card.slug);
     return {
-      deckIndex: idx,
       prevCard: idx > 0 ? tarotCards[idx - 1] : tarotCards[tarotCards.length - 1],
       nextCard: idx >= 0 && idx < tarotCards.length - 1 ? tarotCards[idx + 1] : tarotCards[0],
     };
   }, [card]);
 
   useEffect(() => {
-    document.title = card ? `${card.name} · Tarot` : "Card Not Found · Tarot";
+    document.title = card ? `${card.name} · Magpie Tarot` : "Card not found · Magpie Tarot";
   }, [card]);
 
-  // Dynamic elemental ambient aura matching the active card
-  useEffect(() => {
-    if (!card) {
-      applyAmbientAura("default");
-      return;
-    }
-    const el = getCardElement(card);
-    applyAmbientAura(el ?? "default");
-    return () => applyAmbientAura("default");
-  }, [card]);
+  useWash(card?.slug);
 
   // Reset loupe when changing cards
   useEffect(() => {
@@ -101,86 +93,45 @@ export function CardDetailPage() {
 
   if (!card) {
     return (
-      <div className="flex min-h-[70vh] flex-col justify-center px-4 py-16 sm:px-6 lg:px-8">
-        <div className="obsidian-panel mx-auto w-full max-w-xl space-y-6 p-8 sm:p-10">
-          <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">404</p>
-          <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-medium leading-tight tracking-tight">
-            Record not found
-          </h1>
-          <p className="text-sm text-muted">No card matches this address in the archive.</p>
-          <Link
-            to={backToLibrary}
-            className="inline-flex border border-line bg-inset px-4 py-2.5 font-mono text-xs uppercase tracking-archive text-bone transition duration-200 hover:border-line-strong hover:bg-blood/25 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-          >
-            ← Return to Library
-          </Link>
-        </div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 px-5 pb-24 text-center">
+        <img src="/art/magpie.webp" alt="" className="w-56" />
+        <h1 className="font-display text-4xl">That card isn’t in the deck</h1>
+        <Link to={backToLibrary} className="btn btn-ink">
+          See all cards
+        </Link>
       </div>
     );
   }
 
-  return (
-    <article className="relative mx-auto w-full max-w-[1320px] px-4 pb-24 pt-6 sm:px-6 lg:px-10 lg:pt-8">
-      {/* Sub-navigation bar */}
-      <nav
-        aria-label="Card navigation"
-        className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-line/70 pb-4 lg:mb-10"
-      >
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-          <Link
-            to={backToLibrary}
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-archive text-muted transition hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-          >
-            <span aria-hidden>←</span> Library
-          </Link>
-          {deckIndex >= 0 ? (
-            <span className="font-mono text-[10px] tabular-nums text-faint">
-              {String(deckIndex + 1).padStart(2, "0")} / {tarotCards.length}
-            </span>
-          ) : null}
-        </div>
+  const search = librarySearch ? `?${librarySearch}` : "";
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to={`/atlas?card=${encodeURIComponent(card.slug)}`}
-            className="border border-line bg-panel px-2.5 py-1 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-ochre/60 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre"
-          >
-            ◈ Atlas
-          </Link>
-          <Link
-            to={`/compare?c=${encodeURIComponent(card.slug)}`}
-            className="border border-line bg-panel px-2.5 py-1 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-line-strong hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-          >
-            + Compare (C)
-          </Link>
-          {prevCard && nextCard ? (
-            <div className="flex items-center gap-1 border border-line bg-panel p-0.5">
-              <Link
-                to={{
-                  pathname: `/cards/${prevCard.slug}`,
-                  search: librarySearch ? `?${librarySearch}` : "",
-                }}
-                title={`Previous: ${prevCard.name} (←)`}
-                aria-label={`Previous card: ${prevCard.name}`}
-                className="px-2.5 py-1 font-mono text-[10px] text-muted transition hover:bg-inset hover:text-bone"
-              >
-                ← Prev
-              </Link>
-              <span className="h-3 w-px bg-line" aria-hidden />
-              <Link
-                to={{
-                  pathname: `/cards/${nextCard.slug}`,
-                  search: librarySearch ? `?${librarySearch}` : "",
-                }}
-                title={`Next: ${nextCard.name} (→)`}
-                aria-label={`Next card: ${nextCard.name}`}
-                className="px-2.5 py-1 font-mono text-[10px] text-muted transition hover:bg-inset hover:text-bone"
-              >
-                Next →
-              </Link>
-            </div>
-          ) : null}
-        </div>
+  return (
+    <article className="mx-auto w-full max-w-[1280px] px-4 pb-24 sm:px-8">
+      <nav aria-label="Browse cards" className="mb-4 flex items-center justify-between lg:mb-6">
+        <Link to={backToLibrary} className="inline-flex min-h-11 items-center gap-2 font-semibold hover:underline">
+          <ArrowIcon back width={20} height={20} />
+          All cards
+        </Link>
+        {prevCard && nextCard ? (
+          <div className="flex gap-1">
+            <Link
+              to={{ pathname: `/cards/${prevCard.slug}`, search }}
+              aria-label={`Previous card: ${prevCard.name}`}
+              title={prevCard.name}
+              className="icon-btn"
+            >
+              <ArrowIcon back />
+            </Link>
+            <Link
+              to={{ pathname: `/cards/${nextCard.slug}`, search }}
+              aria-label={`Next card: ${nextCard.name}`}
+              title={nextCard.name}
+              className="icon-btn"
+            >
+              <ArrowIcon />
+            </Link>
+          </div>
+        ) : null}
       </nav>
 
       <CardReferenceBody
@@ -194,40 +145,14 @@ export function CardDetailPage() {
         }}
       />
 
-      {/* Bottom Prev / Next deck footer */}
-      {prevCard && nextCard ? (
-        <footer className="mt-16 grid grid-cols-1 gap-4 border-t border-line pt-8 sm:grid-cols-2">
-          <Link
-            to={{
-              pathname: `/cards/${prevCard.slug}`,
-              search: librarySearch ? `?${librarySearch}` : "",
-            }}
-            className="obsidian-panel specular-edge group flex flex-col p-4 transition hover:border-line-strong"
-          >
-            <span className="font-mono text-[10px] uppercase tracking-label text-faint">
-              ← Previous card
-            </span>
-            <span className="mt-1 font-display text-lg text-bone group-hover:text-bone-50">
-              {prevCard.name}
-            </span>
-          </Link>
-
-          <Link
-            to={{
-              pathname: `/cards/${nextCard.slug}`,
-              search: librarySearch ? `?${librarySearch}` : "",
-            }}
-            className="obsidian-panel specular-edge group flex flex-col items-end p-4 text-right transition hover:border-line-strong"
-          >
-            <span className="font-mono text-[10px] uppercase tracking-label text-faint">
-              Next card →
-            </span>
-            <span className="mt-1 font-display text-lg text-bone group-hover:text-bone-50">
-              {nextCard.name}
-            </span>
-          </Link>
-        </footer>
-      ) : null}
+      <div className="mt-12 flex flex-wrap gap-2.5 lg:justify-end">
+        <Link to={`/compare?c=${encodeURIComponent(card.slug)}`} className="btn">
+          Compare this card
+        </Link>
+        <Link to={`/atlas?card=${encodeURIComponent(card.slug)}`} className="btn">
+          Find it in the Atlas
+        </Link>
+      </div>
     </article>
   );
 }

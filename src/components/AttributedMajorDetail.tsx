@@ -34,7 +34,7 @@ type SectionProps = { title: string; children: ReactNode };
 function Subsection({ title, children }: SectionProps) {
   return (
     <div className="space-y-3">
-      <h3 className="font-mono text-[10px] uppercase tracking-label text-muted">{title}</h3>
+      <h3 className="text-[15px] text-muted">{title}</h3>
       {children}
     </div>
   );
@@ -57,7 +57,7 @@ function CardNameLink({
         pathname: `/cards/${card.slug}`,
         search: backSearch ? `?${backSearch}` : "",
       }}
-      className="text-bone/90 underline decoration-line underline-offset-4 transition hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+      className="text-bone/90 underline decoration-line underline-offset-4 transition hover:text-bone  "
     >
       {card.name}
     </Link>
@@ -73,7 +73,7 @@ function RelationshipList({
 }) {
   if (!items.length) return null;
   return (
-    <ul className="max-w-prose space-y-4 text-sm leading-relaxed text-muted">
+    <ul className="max-w-prose space-y-4 text-[15px] leading-relaxed text-muted">
       {items.map((row, i) => {
         const cardName = trim(row.card);
         const expl = trim(row.explanation);
@@ -83,13 +83,13 @@ function RelationshipList({
         return (
           <li key={`${cardName}-${i}`}>
             {cardName ? (
-              <p className="font-mono text-xs text-bone/90">
+              <p className="text-[15px] text-bone/90">
                 <CardNameLink name={cardName} backSearch={backSearch} />
               </p>
             ) : null}
             {expl ? <p className="mt-1">{expl}</p> : null}
             {(src || conf) && (
-              <p className="mt-1 font-mono text-[10px] text-faint">
+              <p className="mt-1 text-[15px] text-faint">
                 {[src, conf].filter(Boolean).join(" · ")}
               </p>
             )}
@@ -165,8 +165,8 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
   return (
     <div className="border-t border-line pt-10 space-y-10">
       <header className="space-y-2">
-        <h2 className="font-mono text-[10px] uppercase tracking-label text-ochre/90">Attributed sources</h2>
-        <p className="max-w-prose text-sm leading-relaxed text-muted">
+        <h2 className="text-[15px] text-ochre">Attributed sources</h2>
+        <p className="max-w-prose text-[15px] leading-relaxed text-muted">
           Parallel readings, symbolism notes, and relationships keyed to named sources in the fidelity dataset — alongside
           the synthesized reference above.
         </p>
@@ -175,7 +175,7 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
       {hasGd && gd ? (
         <section className="space-y-3">
           <Subsection title="Golden Dawn correspondences">
-            <dl className="grid gap-2 font-mono text-xs text-bone/90 sm:grid-cols-2">
+            <dl className="grid gap-2 text-[15px] text-bone/90 sm:grid-cols-2">
               {Object.entries(gd).map(([k, v]) => {
                 const t = trim(v);
                 if (!t) return null;
@@ -230,7 +230,7 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
       {symbolismEntries.length > 0 ? (
         <section className="space-y-4">
           <Subsection title="Symbolism (attributed)">
-            <ul className="max-w-prose space-y-6 text-sm leading-relaxed text-muted">
+            <ul className="max-w-prose space-y-6 text-[15px] leading-relaxed text-muted">
               {symbolismEntries.map(([key, raw]) => {
                 const motif = raw as FidelitySymbolismMotif;
                 const desc = trim(motif.description);
@@ -239,10 +239,10 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
                 if (!desc && !mean) return null;
                 return (
                   <li key={key}>
-                    <p className="font-mono text-xs text-bone/90">{motifTitle(key)}</p>
+                    <p className="text-[15px] text-bone/90">{motifTitle(key)}</p>
                     {desc ? <p className="mt-1">{desc}</p> : null}
                     {mean ? <p className="mt-2 text-bone/85">{mean}</p> : null}
-                    {src ? <p className="mt-1 font-mono text-[10px] text-faint">{src}</p> : null}
+                    {src ? <p className="mt-1 text-[15px] text-faint">{src}</p> : null}
                   </li>
                 );
               })}
@@ -254,10 +254,10 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
       {kwBlocks.length > 0 ? (
         <section className="space-y-4">
           <Subsection title="Keywords by source">
-            <div className="max-w-prose space-y-4 text-sm">
+            <div className="max-w-prose space-y-4 text-[15px]">
               {kwBlocks.map(([sourceId, words]) => (
                 <div key={sourceId}>
-                  <p className="mb-1 font-mono text-[10px] text-faint">
+                  <p className="mb-1 text-[15px] text-faint">
                     {fidelitySourceTitle(sourceId) || motifTitle(sourceId)}
                   </p>
                   <p className="leading-relaxed text-muted">{(words as string[]).join(" · ")}</p>
@@ -271,7 +271,7 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
       {archetypes.length > 0 ? (
         <section className="space-y-4">
           <Subsection title="Archetypes (attributed)">
-            <ul className="max-w-prose space-y-5 text-sm leading-relaxed text-muted">
+            <ul className="max-w-prose space-y-5 text-[15px] leading-relaxed text-muted">
               {archetypes.map((a: FidelityArchetypeEntry, i) => {
                 const n = trim(a.name);
                 const trad = trim(a.tradition);
@@ -280,13 +280,13 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
                 const conf = trim(a.confidence);
                 return (
                   <li key={`${n}-${i}`}>
-                    <p className="font-mono text-xs text-bone/90">
+                    <p className="text-[15px] text-bone/90">
                       {n}
                       {trad ? <span className="text-faint"> — {trad}</span> : null}
                     </p>
                     {desc ? <p className="mt-1">{desc}</p> : null}
                     {(src || conf) && (
-                      <p className="mt-1 font-mono text-[10px] text-faint">{[src, conf].filter(Boolean).join(" · ")}</p>
+                      <p className="mt-1 text-[15px] text-faint">{[src, conf].filter(Boolean).join(" · ")}</p>
                     )}
                   </li>
                 );
@@ -299,33 +299,33 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
       {numerology && (hasNumerologyStrings || sourceConflict) ? (
         <section className="space-y-4">
           <Subsection title="Numerology (attributed)">
-            <div className="max-w-prose space-y-4 text-sm leading-relaxed text-muted">
+            <div className="max-w-prose space-y-4 text-[15px] leading-relaxed text-muted">
               {trim(numerology.pythagorean) ? (
                 <div>
-                  <p className="mb-1 font-mono text-[10px] text-faint">Pythagorean</p>
+                  <p className="mb-1 text-[15px] text-faint">Pythagorean</p>
                   <p>{String(numerology.pythagorean)}</p>
                 </div>
               ) : null}
               {trim(numerology.golden_dawn) ? (
                 <div>
-                  <p className="mb-1 font-mono text-[10px] text-faint">Golden Dawn</p>
+                  <p className="mb-1 text-[15px] text-faint">Golden Dawn</p>
                   <p>{String(numerology.golden_dawn)}</p>
                 </div>
               ) : null}
               {trim(numerology.case) ? (
                 <div>
-                  <p className="mb-1 font-mono text-[10px] text-faint">Case</p>
+                  <p className="mb-1 text-[15px] text-faint">Case</p>
                   <p>{String(numerology.case)}</p>
                 </div>
               ) : null}
               {sourceConflict ? (
-                <div className="space-y-2 border border-line/60 bg-void/40 p-4">
-                  <p className="font-mono text-[10px] text-faint">Source conflict</p>
+                <div className="space-y-2 border border-line bg-void/40 p-4">
+                  <p className="text-[15px] text-faint">Source conflict</p>
                   {trim(sourceConflict.description) ? (
                     <p>{String(sourceConflict.description)}</p>
                   ) : null}
                   {sourceConflict.positions && typeof sourceConflict.positions === "object" ? (
-                    <dl className="grid gap-2 font-mono text-xs text-bone/85">
+                    <dl className="grid gap-2 text-[15px] text-bone/85">
                       {Object.entries(sourceConflict.positions as Record<string, unknown>).map(([k, v]) => (
                         <div key={k}>
                           <dt className="text-faint">{motifTitle(k)}</dt>
@@ -352,40 +352,40 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
             <div className="space-y-8">
               {rel.similar && rel.similar.length > 0 ? (
                 <div>
-                  <p className="mb-3 font-mono text-[10px] uppercase tracking-label text-muted">Similar</p>
+                  <p className="mb-3 text-[15px] text-muted">Similar</p>
                   <RelationshipList items={rel.similar} backSearch={backSearch} />
                 </div>
               ) : null}
               {rel.contrasts && rel.contrasts.length > 0 ? (
                 <div>
-                  <p className="mb-3 font-mono text-[10px] uppercase tracking-label text-muted">Contrasts</p>
+                  <p className="mb-3 text-[15px] text-muted">Contrasts</p>
                   <RelationshipList items={rel.contrasts} backSearch={backSearch} />
                 </div>
               ) : null}
               {rel.progression?.previous || rel.progression?.next ? (
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div>
-                    <p className="mb-3 font-mono text-[10px] uppercase tracking-label text-muted">Previous</p>
+                    <p className="mb-3 text-[15px] text-muted">Previous</p>
                     {rel.progression.previous ? (
                       <SingleProgression edge={rel.progression.previous} backSearch={backSearch} />
                     ) : (
-                      <p className="text-sm text-faint">—</p>
+                      <p className="text-[15px] text-faint">—</p>
                     )}
                   </div>
                   <div>
-                    <p className="mb-3 font-mono text-[10px] uppercase tracking-label text-muted">Next</p>
+                    <p className="mb-3 text-[15px] text-muted">Next</p>
                     {rel.progression.next ? (
                       <SingleProgression edge={rel.progression.next} backSearch={backSearch} />
                     ) : (
-                      <p className="text-sm text-faint">—</p>
+                      <p className="text-[15px] text-faint">—</p>
                     )}
                   </div>
                 </div>
               ) : null}
               {transforms.length > 0 ? (
                 <div>
-                  <p className="mb-3 font-mono text-[10px] uppercase tracking-label text-muted">Transformations</p>
-                  <ul className="max-w-prose space-y-4 text-sm leading-relaxed text-muted">
+                  <p className="mb-3 text-[15px] text-muted">Transformations</p>
+                  <ul className="max-w-prose space-y-4 text-[15px] leading-relaxed text-muted">
                     {transforms.map((row, i) => {
                       const o = row as Record<string, unknown>;
                       const parts = ["evolves_into", "leads_from"]
@@ -398,11 +398,11 @@ export function AttributedMajorDetail({ fidelity, backSearch }: Props) {
                       return (
                         <li key={i}>
                           {parts.length > 0 ? (
-                            <p className="font-mono text-xs text-bone/90">{parts.join(" → ")}</p>
+                            <p className="text-[15px] text-bone/90">{parts.join(" → ")}</p>
                           ) : null}
                           {expl ? <p className="mt-1">{expl}</p> : null}
                           {(src || conf) && (
-                            <p className="mt-1 font-mono text-[10px] text-faint">
+                            <p className="mt-1 text-[15px] text-faint">
                               {[src, conf].filter(Boolean).join(" · ")}
                             </p>
                           )}
@@ -430,12 +430,12 @@ function SingleProgression({
   const cardName = trim(edge.card);
   const expl = trim(edge.explanation);
   if (!cardName && !expl) {
-    return <p className="text-sm text-faint">—</p>;
+    return <p className="text-[15px] text-faint">—</p>;
   }
   return (
-    <div className="text-sm leading-relaxed text-muted">
+    <div className="text-[15px] leading-relaxed text-muted">
       {cardName ? (
-        <p className="font-mono text-xs text-bone/90">
+        <p className="text-[15px] text-bone/90">
           <CardNameLink name={cardName} backSearch={backSearch} />
         </p>
       ) : null}
@@ -451,16 +451,16 @@ function MeaningBlock({ m, showType }: { m: FidelityMeaningEntry; showType?: boo
   const conf = trim(m.confidence);
   const notes = trim(m.notes);
   return (
-    <li className="space-y-2 border-b border-line/30 pb-5 last:border-b-0 last:pb-0">
+    <li className="space-y-2 border-b border-line pb-5 last:border-b-0 last:pb-0">
       {showType && type ? (
-        <p className="font-mono text-[10px] uppercase tracking-label text-muted">{type}</p>
+        <p className="text-[15px] text-muted">{type}</p>
       ) : null}
       <p className="max-w-prose whitespace-pre-line font-body text-[0.9375rem] leading-[1.75] text-bone/95">{text}</p>
-      <p className="font-mono text-[10px] text-faint">
+      <p className="text-[15px] text-faint">
         {meaningByline(m)}
         {conf ? ` · ${conf}` : ""}
       </p>
-      {notes ? <p className="text-sm text-muted">{notes}</p> : null}
+      {notes ? <p className="text-[15px] text-muted">{notes}</p> : null}
     </li>
   );
 }

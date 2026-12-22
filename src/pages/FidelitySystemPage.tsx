@@ -4,7 +4,6 @@ import {
   fidelitySourceTitle,
   getFidelityPrimarySources,
   getMajorArcanaCardByNumber,
-  tarotCards,
 } from "../lib/tarot";
 import { fidelitySystem } from "../lib/tarot/fidelitySystem";
 
@@ -39,11 +38,11 @@ function Section({
       className="scroll-mt-24 border-t border-line pt-12 first:border-t-0 first:pt-0"
     >
       {kicker ? (
-        <p className="mb-2 font-mono text-[10px] uppercase tracking-label text-ochre/90">
+        <p className="mb-2 text-[15px] text-ochre/90">
           {kicker}
         </p>
       ) : null}
-      <h2 className="mb-8 font-display text-2xl font-medium tracking-tight text-bone sm:text-3xl">
+      <h2 className="mb-8 font-display text-2xl text-bone sm:text-3xl">
         {title}
       </h2>
       {children}
@@ -54,7 +53,7 @@ function Section({
 function InterpretList({ rows }: { rows: InterpretRow[] }) {
   if (!rows.length) return null;
   return (
-    <ul className="max-w-prose space-y-5 text-sm leading-relaxed">
+    <ul className="max-w-prose space-y-5 text-[15px] leading-relaxed">
       {rows.map((row, i) => {
         const text = trim(row.text);
         if (!text) return null;
@@ -63,7 +62,7 @@ function InterpretList({ rows }: { rows: InterpretRow[] }) {
         return (
           <li key={i}>
             <p className="text-bone/95">{text}</p>
-            <p className="mt-1.5 font-mono text-[10px] text-faint">
+            <p className="mt-1.5 text-[15px] text-faint">
               {[fidelitySourceTitle(src) || src, conf].filter(Boolean).join(" · ")}
             </p>
           </li>
@@ -80,7 +79,7 @@ function MajorCardLinks({ nums }: { nums: number[] }) {
         const c = getMajorArcanaCardByNumber(n);
         if (!c) {
           return (
-            <span key={n} className="font-mono text-xs text-muted">
+            <span key={n} className="text-[15px] text-muted">
               {n}
             </span>
           );
@@ -89,7 +88,7 @@ function MajorCardLinks({ nums }: { nums: number[] }) {
           <Link
             key={n}
             to={`/cards/${c.slug}`}
-            className="border border-line bg-inset px-2 py-0.5 font-mono text-[11px] text-bone/90 transition hover:border-ochre/60 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+            className="border border-line bg-inset px-2 py-0.5 text-[15px] text-bone/90 transition hover:border-ochre/60 hover:text-bone  "
           >
             {c.name}
           </Link>
@@ -102,7 +101,7 @@ function MajorCardLinks({ nums }: { nums: number[] }) {
 const TOC = [
   { id: "sources", label: "Sources" },
   { id: "suits", label: "Suits" },
-  { id: "numbers", label: "Pip Numbers" },
+  { id: "numbers", label: "Numbers" },
   { id: "reversals", label: "Reversals" },
   { id: "fools-journey", label: "Fool's Journey" },
   { id: "golden-dawn", label: "Golden Dawn" },
@@ -113,7 +112,7 @@ export function FidelitySystemPage() {
   const [gdFilter, setGdFilter] = useState("");
 
   useEffect(() => {
-    document.title = "Study · Tarot";
+    document.title = "Study · Magpie Tarot";
   }, []);
 
   // Track active section as user scrolls
@@ -139,8 +138,6 @@ export function FidelitySystemPage() {
     return () => observer.disconnect();
   }, []);
 
-  const meta = fidelitySystem.meta ?? {};
-  const description = trim(meta.description);
   const primarySources = getFidelityPrimarySources();
 
   const suitsRaw = fidelitySystem.suits;
@@ -206,34 +203,13 @@ export function FidelitySystemPage() {
   const footnote = trim(fidelitySystem.notes);
 
   return (
-    <div className="mx-auto w-full max-w-[1220px] px-4 pb-28 pt-8 sm:px-6 lg:px-8">
-      {/* Header */}
-      <header className="mb-12 space-y-4 border-b border-line pb-10">
-        <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
-          Attributed Fidelity Dataset
-        </p>
-        <h1 className="font-display text-[clamp(2rem,5vw,3.25rem)] font-medium leading-tight tracking-tight text-bone">
-          Study Reference
-        </h1>
-        {description ? (
-          <p className="max-w-2xl font-body text-sm leading-relaxed text-muted sm:text-base">
-            {description}
-          </p>
-        ) : null}
-        {trim(meta.version) ? (
-          <div className="flex flex-wrap items-center gap-4 pt-1">
-            <p className="font-mono text-[10px] text-faint">
-              Schema v{String(meta.version)} · {trim(meta.created)} · {tarotCards.length} cards
-            </p>
-            <Link
-              to="/atlas?mode=tree"
-              className="obsidian-chip inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[10px] uppercase tracking-archive text-ochre transition hover:border-ochre/65 hover:text-bone"
-            >
-              <span>◈ Explore Interactive Tree of Life</span>
-              <span aria-hidden>→</span>
-            </Link>
-          </div>
-        ) : null}
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-8 sm:px-8">
+      <header className="mb-12 space-y-4">
+        <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">Study</h1>
+        <p className="max-w-xl text-lg">Where the meanings come from, with sources.</p>
+        <Link to="/atlas?mode=tree" className="btn">
+          Explore the Tree of Life
+        </Link>
 
         {/* Mobile jump bar */}
         <nav
@@ -244,7 +220,7 @@ export function FidelitySystemPage() {
             <a
               key={item.id}
               href={`#${item.id}`}
-              className="border border-line bg-panel px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-muted transition hover:border-ochre/60 hover:text-bone"
+              className="border border-line bg-panel px-4 py-2.5 text-[15px] text-muted transition hover:border-ochre/60 hover:text-bone"
             >
               {item.label}
             </a>
@@ -259,7 +235,7 @@ export function FidelitySystemPage() {
             aria-label="Sections"
             className="sticky top-24 space-y-1 border-l border-line pl-4"
           >
-            <p className="mb-3 font-mono text-[10px] uppercase tracking-label text-faint">
+            <p className="mb-3 text-[15px] text-faint">
               Contents
             </p>
             {TOC.map((item) => {
@@ -269,7 +245,7 @@ export function FidelitySystemPage() {
                   key={item.id}
                   href={`#${item.id}`}
                   className={[
-                    "block py-1.5 font-mono text-[11px] uppercase tracking-wider transition-colors",
+                    "block py-1.5  text-[15px]   transition-colors",
                     isActive ? "text-ochre" : "text-muted hover:text-bone",
                   ].join(" ")}
                 >
@@ -293,11 +269,11 @@ export function FidelitySystemPage() {
                 return (
                   <li key={id || i} className="border border-line bg-panel p-4">
                     <p className="font-display text-base text-bone">{title || id}</p>
-                    <p className="mt-1 text-sm text-muted">
+                    <p className="mt-1 text-[15px] text-muted">
                       {author}
                       {year ? ` · ${year}` : ""}
                     </p>
-                    <p className="mt-2 font-mono text-[10px] text-faint">
+                    <p className="mt-2 text-[15px] text-faint">
                       {[typ, id].filter(Boolean).join(" · ")}
                     </p>
                   </li>
@@ -323,44 +299,44 @@ export function FidelitySystemPage() {
 
                 return (
                   <div key={key} className="border border-line bg-panel p-6">
-                    <h3 className="mb-4 font-display text-2xl font-medium capitalize tracking-tight text-bone">
+                    <h3 className="mb-4 font-display text-2xl capitalize text-bone">
                       {key}
                     </h3>
-                    <dl className="mb-6 grid gap-3 border-b border-line/60 pb-6 font-mono text-xs text-bone/85 sm:grid-cols-2">
+                    <dl className="mb-6 grid gap-3 border-b border-line pb-6 text-[15px] text-bone/85 sm:grid-cols-2">
                       {element ? (
                         <div>
-                          <dt className="text-[10px] uppercase text-faint">Element</dt>
+                          <dt className="text-[15px] text-faint">Element</dt>
                           <dd className="mt-0.5 text-bone">{element}</dd>
                         </div>
                       ) : null}
                       {season ? (
                         <div>
-                          <dt className="text-[10px] uppercase text-faint">Season</dt>
+                          <dt className="text-[15px] text-faint">Season</dt>
                           <dd className="mt-0.5">{season}</dd>
                         </div>
                       ) : null}
                       {direction ? (
                         <div>
-                          <dt className="text-[10px] uppercase text-faint">Direction</dt>
+                          <dt className="text-[15px] text-faint">Direction</dt>
                           <dd className="mt-0.5">{direction}</dd>
                         </div>
                       ) : null}
                       {kab ? (
                         <div>
-                          <dt className="text-[10px] uppercase text-faint">Kabbalistic world</dt>
+                          <dt className="text-[15px] text-faint">Kabbalistic world</dt>
                           <dd className="mt-0.5">{kab}</dd>
                         </div>
                       ) : null}
                       {playing ? (
                         <div>
-                          <dt className="text-[10px] uppercase text-faint">Playing card</dt>
+                          <dt className="text-[15px] text-faint">Playing card</dt>
                           <dd className="mt-0.5 capitalize">{playing}</dd>
                         </div>
                       ) : null}
                       {domain ? (
                         <div className="sm:col-span-2">
-                          <dt className="text-[10px] uppercase text-faint">Domain</dt>
-                          <dd className="mt-0.5 font-body text-sm leading-relaxed text-muted">
+                          <dt className="text-[15px] text-faint">Domain</dt>
+                          <dd className="mt-0.5 font-body text-[15px] leading-relaxed text-muted">
                             {domain}
                           </dd>
                         </div>
@@ -369,10 +345,10 @@ export function FidelitySystemPage() {
 
                     {court && typeof court === "object" ? (
                       <div className="mb-6">
-                        <p className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <p className="mb-2 text-[15px] text-muted">
                           Court elementals
                         </p>
-                        <ul className="grid gap-1.5 font-mono text-[11px] text-muted sm:grid-cols-2">
+                        <ul className="grid gap-1.5 text-[15px] text-muted sm:grid-cols-2">
                           {Object.entries(court as Record<string, unknown>).map(([rank, val]) => (
                             <li key={rank}>
                               <span className="capitalize text-bone/90">{rank}</span>
@@ -385,13 +361,13 @@ export function FidelitySystemPage() {
                     ) : null}
 
                     {conflict && typeof conflict === "object" ? (
-                      <div className="mb-6 border border-line/60 bg-void/60 p-4 text-sm leading-relaxed text-muted">
-                        <p className="mb-2 font-mono text-[10px] uppercase tracking-label text-ochre/90">
+                      <div className="mb-6 border border-line bg-void/60 p-4 text-[15px] leading-relaxed text-muted">
+                        <p className="mb-2 text-[15px] text-ochre/90">
                           Source conflict
                         </p>
                         {Object.entries(conflict as Record<string, unknown>).map(([k, v]) => (
                           <p key={k} className="mt-2 first:mt-0">
-                            <span className="font-mono text-[10px] text-faint">
+                            <span className="text-[15px] text-faint">
                               {k.replaceAll("_", " ")}:{" "}
                             </span>
                             {trim(v)}
@@ -421,15 +397,15 @@ export function FidelitySystemPage() {
                 return (
                   <li key={digit} className="border border-line bg-panel p-5 sm:p-6">
                     <div className="mb-3 flex flex-wrap items-baseline gap-3">
-                      <span className="font-mono text-2xl tabular-nums text-ochre">{digit}</span>
+                      <span className="text-2xl tabular-nums text-ochre">{digit}</span>
                       {name ? <span className="font-display text-lg text-bone">{name}</span> : null}
                       {seph ? (
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
+                        <span className="text-[15px] text-faint">
                           Sephirah · {seph}
                         </span>
                       ) : null}
                     </div>
-                    {meaning ? <p className="mb-4 max-w-prose text-sm text-muted">{meaning}</p> : null}
+                    {meaning ? <p className="mb-4 max-w-prose text-[15px] text-muted">{meaning}</p> : null}
                     <InterpretList rows={interpretations} />
                   </li>
                 );
@@ -451,23 +427,23 @@ export function FidelitySystemPage() {
                 return (
                   <li key={`${typ}-${i}`} className="border border-line bg-panel p-5 sm:p-6">
                     {typ ? (
-                      <p className="mb-2 font-mono text-xs uppercase tracking-wide text-ochre">
+                      <p className="mb-2 text-[15px] text-ochre">
                         {typ.replaceAll("_", " ")}
                       </p>
                     ) : null}
-                    {desc ? <p className="max-w-prose text-sm leading-relaxed text-muted">{desc}</p> : null}
+                    {desc ? <p className="max-w-prose text-[15px] leading-relaxed text-muted">{desc}</p> : null}
                     {example ? (
-                      <p className="mt-3 max-w-prose border-l-2 border-ochre/40 pl-3 text-sm italic text-bone/85">
+                      <p className="mt-3 max-w-prose border-l-2 border-ochre/40 pl-3 text-[15px] italic text-bone/85">
                         {example}
                       </p>
                     ) : null}
                     {supported.length > 0 ? (
-                      <p className="mt-3 font-mono text-[10px] text-faint">
+                      <p className="mt-3 text-[15px] text-faint">
                         {supported.map((id) => fidelitySourceTitle(id) || id).join(" · ")}
                       </p>
                     ) : null}
                     {(conf || notes) && (
-                      <p className="mt-1.5 font-mono text-[10px] text-faint">
+                      <p className="mt-1.5 text-[15px] text-faint">
                         {[conf, notes].filter(Boolean).join(" — ")}
                       </p>
                     )}
@@ -483,7 +459,7 @@ export function FidelitySystemPage() {
             kicker="Major arcana narratives"
           >
             {trim(journey?.description) ? (
-              <p className="mb-8 max-w-prose text-sm leading-relaxed text-muted">
+              <p className="mb-8 max-w-prose text-[15px] leading-relaxed text-muted">
                 {String(journey?.description)}
               </p>
             ) : null}
@@ -507,27 +483,27 @@ export function FidelitySystemPage() {
                   <div key={`${author}-${i}`} className="border border-line bg-panel p-6">
                     <div className="mb-3 flex flex-wrap items-baseline gap-2.5">
                       {author ? (
-                        <h3 className="font-display text-xl font-medium text-bone">{author}</h3>
+                        <h3 className="font-display text-xl text-bone">{author}</h3>
                       ) : null}
                       {structure ? (
-                        <span className="font-mono text-[10px] uppercase tracking-wider text-ochre/80">
+                        <span className="text-[15px] text-ochre/80">
                           {structure.replaceAll("_", " ")}
                         </span>
                       ) : null}
                     </div>
                     {src ? (
-                      <p className="mb-3 font-mono text-[10px] text-faint">
+                      <p className="mb-3 text-[15px] text-faint">
                         {fidelitySourceTitle(src) || src}
                       </p>
                     ) : null}
-                    {desc ? <p className="max-w-prose text-sm leading-relaxed text-muted">{desc}</p> : null}
+                    {desc ? <p className="max-w-prose text-[15px] leading-relaxed text-muted">{desc}</p> : null}
                     {notes ? (
-                      <p className="mt-3 max-w-prose text-sm leading-relaxed text-muted">{notes}</p>
+                      <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-muted">{notes}</p>
                     ) : null}
-                    {conf ? <p className="mt-2 font-mono text-[10px] text-faint">{conf}</p> : null}
+                    {conf ? <p className="mt-2 text-[15px] text-faint">{conf}</p> : null}
 
                     {stages.length > 0 ? (
-                      <ol className="mt-6 space-y-4 border-t border-line/60 pt-5 text-sm">
+                      <ol className="mt-6 space-y-4 border-t border-line pt-5 text-[15px]">
                         {stages.map((stage, j) => {
                           const label = trim(stage.label);
                           const cardNums = Array.isArray(stage.cards)
@@ -548,11 +524,11 @@ export function FidelitySystemPage() {
                     ) : null}
 
                     {examples.length > 0 ? (
-                      <div className="mt-8 border-t border-line/60 pt-6">
-                        <p className="mb-4 font-mono text-[10px] uppercase tracking-label text-muted">
+                      <div className="mt-8 border-t border-line pt-6">
+                        <p className="mb-4 text-[15px] text-muted">
                           {trim(vert?.description) || "Vertical correspondences"}
                         </p>
-                        <ul className="space-y-4 text-sm text-muted">
+                        <ul className="space-y-4 text-[15px] text-muted">
                           {examples.map((ex, k) => {
                             const col = ex.column;
                             const note = trim(ex.note);
@@ -566,7 +542,7 @@ export function FidelitySystemPage() {
                               : [];
                             return (
                               <li key={k}>
-                                <p className="font-mono text-xs text-bone/90">
+                                <p className="text-[15px] text-bone/90">
                                   Column {String(col)} · {names.join(" · ")}
                                 </p>
                                 <div className="mt-1.5">
@@ -587,7 +563,7 @@ export function FidelitySystemPage() {
 
           <Section id="golden-dawn" title="Golden Dawn correspondences" kicker="Majors">
             {trim(gd?.description) ? (
-              <p className="mb-6 max-w-prose text-sm leading-relaxed text-muted">
+              <p className="mb-6 max-w-prose text-[15px] leading-relaxed text-muted">
                 {String(gd?.description)}
               </p>
             ) : null}
@@ -601,15 +577,15 @@ export function FidelitySystemPage() {
                   value={gdFilter}
                   onChange={(e) => setGdFilter(e.target.value)}
                   placeholder="Filter by card, letter, astrology, path…"
-                  className="min-w-0 flex-1 bg-transparent font-body text-sm text-bone outline-none placeholder:text-faint"
+                  className="min-w-0 flex-1 bg-transparent font-body text-[15px] text-bone outline-none placeholder:text-faint"
                 />
               </label>
             </div>
 
             <div className="obsidian-panel overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[560px] border-collapse text-left text-[15px]">
                 <thead>
-                  <tr className="border-b border-line bg-inset/70 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <tr className="border-b border-line bg-inset/70 text-[15px] text-muted">
                     <th className="px-4 py-3 font-normal">Card</th>
                     <th className="px-4 py-3 font-normal">Letter</th>
                     <th className="px-4 py-3 font-normal">Meaning</th>
@@ -628,26 +604,26 @@ export function FidelitySystemPage() {
                     return (
                       <tr
                         key={gdKey}
-                        className="border-b border-line/40 text-muted transition-colors hover:bg-inset/50 last:border-b-0"
+                        className="border-b border-line text-muted transition-colors hover:bg-inset/50 last:border-b-0"
                       >
                         <td className="px-4 py-3 align-top">
                           {card ? (
                             <Link
                               to={`/cards/${card.slug}`}
-                              className="text-bone underline decoration-line underline-offset-4 transition hover:text-ochre focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+                              className="text-bone underline decoration-line underline-offset-4 transition hover:text-ochre  "
                             >
                               {card.name}
                             </Link>
                           ) : (
-                            <span className="font-mono text-xs text-faint">
+                            <span className="text-[15px] text-faint">
                               {gdKey.replaceAll("_", " ")}
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 align-top font-mono text-xs text-bone/90">{he}</td>
+                        <td className="px-4 py-3 align-top text-[15px] text-bone/90">{he}</td>
                         <td className="px-4 py-3 align-top">{hm}</td>
                         <td className="px-4 py-3 align-top">{ast}</td>
-                        <td className="px-4 py-3 align-top text-xs leading-snug">{path}</td>
+                        <td className="px-4 py-3 align-top text-[15px] leading-snug">{path}</td>
                       </tr>
                     );
                   })}
@@ -657,17 +633,17 @@ export function FidelitySystemPage() {
 
             {gdConflicts.length > 0 ? (
               <div className="mt-10 space-y-4">
-                <h3 className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
+                <h3 className="text-[15px] text-ochre/90">
                   Source conflicts
                 </h3>
                 {gdConflicts.map((c, i) => (
                   <div
                     key={i}
-                    className="border border-line bg-panel p-5 text-sm leading-relaxed text-muted"
+                    className="border border-line bg-panel p-5 text-[15px] leading-relaxed text-muted"
                   >
                     {Object.entries(c).map(([k, v]) => (
                       <p key={k} className="mt-2 first:mt-0">
-                        <span className="font-mono text-[10px] text-faint">
+                        <span className="text-[15px] text-faint">
                           {k.replaceAll("_", " ")}:{" "}
                         </span>
                         {trim(v)}
@@ -681,8 +657,8 @@ export function FidelitySystemPage() {
 
           {footnote ? (
             <footer className="border-t border-line pt-10">
-              <p className="font-mono text-[10px] uppercase tracking-label text-muted">Notes</p>
-              <p className="mt-3 max-w-prose text-sm leading-relaxed text-faint">{footnote}</p>
+              <p className="text-[15px] text-muted">Notes</p>
+              <p className="mt-3 max-w-prose text-[15px] leading-relaxed text-faint">{footnote}</p>
             </footer>
           ) : null}
         </article>

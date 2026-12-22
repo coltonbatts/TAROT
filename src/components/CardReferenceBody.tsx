@@ -1,19 +1,17 @@
 import type { ReactNode } from "react";
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { CardArt } from "./CardArt";
 import { CardStage } from "./CardStage";
+import { getCardSymbols, SymbolCrop, type CardSymbol } from "./SymbolCrop";
 import { soundscape } from "../lib/audio/soundscape";
 import {
-  ELEMENT_THEMES,
-  formatArcanaHeading,
-  formatMajorRoman,
-  formatReferenceMetaLine,
-  getCardElement,
   getResolvedRelationshipGroups,
   type TarotCard,
   type TarotOrientation,
 } from "../lib/tarot";
 import type { FidelityMajorCard } from "../lib/tarot/fidelityTypes";
+import { keywordsBeside } from "../lib/ui/words";
 import { tarotCardDetailPath } from "../lib/tarot/thumbnailPath";
 
 const AttributedMajorDetailLazy = lazy(() =>
@@ -34,34 +32,22 @@ function meaningParagraphs(text: string): string[] {
 
 type StudyDisclosureProps = {
   title: string;
-  subtitle?: string;
   children: ReactNode;
-  defaultOpen?: boolean;
 };
 
-function StudyDisclosure({ title, subtitle, children, defaultOpen = false }: StudyDisclosureProps) {
+function StudyDisclosure({ title, children }: StudyDisclosureProps) {
   return (
-    <details
-      open={defaultOpen}
-      className="obsidian-panel group text-left motion-safe:transition-colors motion-safe:duration-200 hover:border-line-strong"
-    >
-      <summary className="flex cursor-pointer list-none items-start justify-between gap-4 px-5 py-4 [&::-webkit-details-marker]:hidden">
-        <span className="min-w-0 space-y-1">
-          <span className="block font-mono text-[10px] uppercase tracking-label text-muted motion-safe:transition-colors motion-safe:duration-200 group-hover:text-bone/85 group-open:text-ochre">
-            {title}
-          </span>
-          {subtitle ? (
-            <span className="block font-body text-sm leading-snug text-bone/65">{subtitle}</span>
-          ) : null}
-        </span>
+    <details className="group border-b border-bone/20">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-3 text-lg font-semibold [&::-webkit-details-marker]:hidden">
+        {title}
         <span
-          className="mt-0.5 shrink-0 font-mono text-[11px] text-faint motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-180 group-open:text-bone"
           aria-hidden
+          className="text-3xl font-light leading-none transition-transform duration-300 group-open:rotate-45"
         >
-          ↓
+          +
         </span>
       </summary>
-      <div className="border-t border-line/80 bg-void/40 px-5 pb-6 pt-4">{children}</div>
+      <div className="pb-7 pt-1">{children}</div>
     </details>
   );
 }
@@ -74,17 +60,20 @@ type CardLinkListProps = {
 function CardLinkList({ cards, backSearch }: CardLinkListProps) {
   if (!cards.length) return null;
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul className="flex flex-wrap gap-4">
       {cards.map((r) => (
-        <li key={r.slug}>
+        <li key={r.slug} className="w-[84px] sm:w-[96px]">
           <Link
             to={{
               pathname: `/cards/${r.slug}`,
               search: backSearch ? `?${backSearch}` : "",
             }}
-            className="inline-flex border border-line bg-inset px-2.5 py-1 font-mono text-xs text-bone/90 transition hover:border-ochre/60 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+            className="group/link block"
           >
-            {r.name}
+            <span className="block transition-transform duration-300 group-hover/link:-translate-y-1">
+              <CardArt card={r} />
+            </span>
+            <span className="mt-2 block text-center text-sm font-medium leading-tight">{r.name}</span>
           </Link>
         </li>
       ))}
@@ -102,30 +91,23 @@ type OrientationToggleProps = {
 function OrientationToggle({ value, onChange }: OrientationToggleProps) {
   return (
     <div
-      className="inline-flex w-full border border-line bg-void p-1 sm:w-auto"
+      className="inline-flex rounded-full border border-bone/30 p-1"
       role="group"
-      aria-label="Reading orientation"
+      aria-label="Which way up"
     >
-      {(["upright", "reversed"] as const).map((o) => {
-        const isActive = value === o;
-        const label = o === "upright" ? "Upright" : "Reversed";
-        return (
-          <button
-            key={o}
-            type="button"
-            aria-pressed={isActive}
-            onClick={() => onChange(o)}
-            className={[
-              "min-w-0 flex-1 px-4 py-2 font-mono text-[10px] uppercase tracking-label transition-colors duration-200 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre sm:min-w-[6.5rem]",
-              isActive
-                ? "bg-blood/35 text-bone shadow-[inset_0_0_0_1px_rgba(231,226,217,0.16)]"
-                : "text-muted hover:text-bone",
-            ].join(" ")}
-          >
-            {label}
-          </button>
-        );
-      })}
+      {(["upright", "reversed"] as const).map((o) => (
+        <button
+          key={o}
+          type="button"
+          aria-pressed={value === o}
+          onClick={() => onChange(o)}
+          className={`min-h-10 rounded-full px-5 text-[15px] font-semibold transition-colors ${
+            value === o ? "bg-bone text-panel" : "hover:bg-bone/10"
+          }`}
+        >
+          {o === "upright" ? "Upright" : "Reversed"}
+        </button>
+      ))}
     </div>
   );
 }
@@ -167,6 +149,11 @@ export function CardReferenceBody({
     else nextParams.delete(ORIENTATION_PARAM);
     setSearchParams(nextParams, { replace: true });
   }
+
+  const stageRef = useRef<HTMLElement>(null);
+  const [spotlight, setSpotlight] = useState<CardSymbol | null>(null);
+  const cardSymbols = getCardSymbols(card.slug);
+  useEffect(() => setSpotlight(null), [card.slug]);
 
   const [fidelityMajor, setFidelityMajor] = useState<FidelityMajorCard | null>(null);
   const [fidelityLoading, setFidelityLoading] = useState(false);
@@ -214,6 +201,7 @@ export function CardReferenceBody({
     relationships.next.length > 0;
 
   const activeMeaning = card.meanings[activeOrientation];
+  const keywords = keywordsBeside(activeMeaning.keywords, activeMeaning.summary, 4);
   const km = card.knowledgeMetadata;
   const hasCorrespondences = Boolean(
     km &&
@@ -238,165 +226,100 @@ export function CardReferenceBody({
     hasText(card.suitMeaning) ||
     hasSuitPhilosophy;
 
-  const grammarSubtitleParts: string[] = [];
-  if (hasText(card.archetype)) grammarSubtitleParts.push("Archetype");
-  if (hasText(card.numerology)) grammarSubtitleParts.push("Numerology");
-  if (hasText(card.suitMeaning) || hasSuitPhilosophy) grammarSubtitleParts.push("Suit");
-
-  const hasStudyDisclosures =
-    hasCorrespondences ||
-    hasGrammarSection ||
-    hasText(card.description) ||
-    hasPatterns ||
-    hasRelationshipGroups ||
-    fidelityMajor ||
-    (card.arcana === "major" && fidelityLoading);
 
   function cycleOrientation() {
     setOrientation(activeOrientation === "upright" ? "reversed" : "upright");
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-12 lg:grid-cols-[minmax(300px,420px)_minmax(0,1fr)] lg:gap-16">
-      {/* Left column: Sticky Card Stage */}
-      <aside className="flex flex-col items-center lg:sticky lg:top-24">
+    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-20">
+      <aside ref={stageRef} className="flex scroll-mt-4 flex-col items-center lg:sticky lg:top-6">
         <CardStage
           src={tarotCardDetailPath(card.imagePath)}
           highResSrc={card.imagePath}
           alt={card.name}
           orientation={activeOrientation}
-          metaLine={formatReferenceMetaLine(card)}
-          className="max-w-[min(380px,86vw)] lg:max-w-[390px]"
           loupeEnabled={loupeEnabled}
           onToggleLoupe={onToggleLoupe}
           onOrientationCycle={syncOrientationInUrl ? cycleOrientation : undefined}
+          spotlight={spotlight}
         />
       </aside>
 
-      {/* Right column: Editorial Reading & Study */}
-      <div className="min-w-0 space-y-10">
-        {/* Card Heading */}
-        <header className="space-y-3 border-b border-line pb-8">
-          <p className="font-mono text-[11px] uppercase tracking-label text-ochre/90">
-            {card.arcana === "major" && card.number != null
-              ? `${formatArcanaHeading(card)} · ${formatMajorRoman(card.number)}`
-              : formatArcanaHeading(card)}
-          </p>
-          <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] font-medium leading-[0.98] tracking-tight text-balance text-bone">
-            {card.name}
-          </h1>
-          {hasCorrespondences && km ? (
-            <div className="flex flex-wrap gap-2 pt-2">
-              {(() => {
-                const el = getCardElement(card);
-                const elTheme = el ? ELEMENT_THEMES[el] : null;
-                return elTheme ? (
-                  <span
-                    className={`border bg-panel/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider ${elTheme.borderClass} ${elTheme.textClass}`}
-                  >
-                    {elTheme.sigil} {km.element || elTheme.label}
-                  </span>
-                ) : null;
-              })()}
-              {[km.astrology, km.hebrewLetter].filter(hasText).map((tag) => (
-                <span
-                  key={tag}
-                  className="obsidian-chip px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-muted"
-                >
-                  {tag}
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </header>
+      <div className="min-w-0">
+        <h1 className="font-display text-[clamp(2.75rem,6.5vw,5.25rem)] leading-[0.98]">{card.name}</h1>
 
-        {/* Primary Reading Panel */}
-        <section className="obsidian-panel p-5 sm:p-7" aria-label="Card reading">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0 space-y-1">
-              <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
-                Reading · {activeOrientation}
-              </p>
-              <p className="font-body text-sm leading-relaxed text-muted">
-                {activeOrientation === "upright"
-                  ? "Direct axis — conscious emphasis and outward flow."
-                  : "Inverted axis — shadow emphasis and internal pressure."}
-              </p>
-            </div>
-            {syncOrientationInUrl ? (
-              <OrientationToggle value={activeOrientation} onChange={setOrientation} />
-            ) : null}
+        {keywords.length > 0 ? (
+          <ul className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-lg font-semibold" aria-label="Keywords">
+            {keywords.map((kw) => (
+              <li key={kw}>{kw}</li>
+            ))}
+          </ul>
+        ) : null}
+        {hasText(activeMeaning.summary) ? (
+          <p className="mt-3 max-w-[34rem] text-xl leading-relaxed">{activeMeaning.summary}</p>
+        ) : null}
+        {syncOrientationInUrl ? (
+          <div className="mt-6">
+            <OrientationToggle value={activeOrientation} onChange={setOrientation} />
           </div>
+        ) : null}
 
-          <div className="mt-7 space-y-6 border-t border-line/80 pt-7">
-            {activeMeaning.keywords.length > 0 ? (
-              <ul className="flex flex-wrap gap-2" aria-label="Keywords">
-                {activeMeaning.keywords.map((kw) => (
-                  <li
-                    key={kw}
-                    className="border border-line/80 bg-inset px-2.5 py-1 font-mono text-[11px] text-bone/90"
+        {cardSymbols.length > 0 ? (
+          <section aria-label="Look closer" className="mt-12">
+            <h2 className="font-display text-3xl">Look closer</h2>
+            <ul className="mt-5 grid grid-cols-3 gap-3 sm:gap-5">
+              {cardSymbols.map((symbol) => (
+                <li key={symbol.label}>
+                  <button
+                    type="button"
+                    className="group block w-full text-left"
+                    aria-label={`Show on the card: ${symbol.label}`}
+                    onMouseEnter={() => setSpotlight(symbol)}
+                    onMouseLeave={() => setSpotlight(null)}
+                    onFocus={() => setSpotlight(symbol)}
+                    onBlur={() => setSpotlight(null)}
+                    onClick={() => {
+                      setSpotlight(symbol);
+                      if (window.matchMedia("(max-width: 1023px)").matches) {
+                        stageRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+                      }
+                    }}
                   >
-                    {kw}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
-            {hasText(activeMeaning.summary) ? (
-              <p className="max-w-prose font-body text-[1.125rem] leading-[1.7] text-bone">
-                {activeMeaning.summary}
-              </p>
-            ) : null}
-
-            {detailedDiffersFromSummary ? (
-              <details className="group max-w-prose border border-line bg-void/60" open>
-                <summary className="cursor-pointer list-none px-4 py-3 font-mono text-[10px] uppercase tracking-label text-muted transition-colors hover:text-bone group-open:border-b group-open:border-line group-open:text-ochre [&::-webkit-details-marker]:hidden">
-                  <span className="inline-flex items-center gap-2">
-                    Deeper reading
-                    <span className="text-faint transition-transform duration-200 group-open:rotate-180">
-                      ↓
+                    <span className="block overflow-hidden rounded-2xl">
+                      <span className="block transition-transform duration-500 group-hover:scale-105">
+                        <SymbolCrop card={card} symbol={symbol} />
+                      </span>
                     </span>
-                  </span>
-                </summary>
-                <div className="space-y-4 px-4 pb-5 pt-4">
-                  {meaningParagraphs(activeMeaning.detailed).map((para, i) => (
-                    <p key={i} className="font-body text-[0.96875rem] leading-[1.8] text-bone/85">
-                      {para}
-                    </p>
-                  ))}
-                </div>
-              </details>
-            ) : hasText(activeMeaning.detailed) ? (
-              <div className="max-w-prose space-y-4">
+                    <span className="mt-2.5 block text-sm font-semibold leading-tight sm:text-base">
+                      {symbol.label}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
+        <div className="mt-12 border-t border-bone/20">
+          {hasText(activeMeaning.detailed) && detailedDiffersFromSummary ? (
+            <StudyDisclosure title="Full meaning">
+              <div className="max-w-prose space-y-4 text-lg leading-relaxed">
                 {meaningParagraphs(activeMeaning.detailed).map((para, i) => (
-                  <p key={i} className="font-body text-[0.96875rem] leading-[1.8] text-bone/85">
-                    {para}
-                  </p>
+                  <p key={i}>{para}</p>
                 ))}
               </div>
-            ) : null}
-          </div>
-        </section>
-
-        {/* Symbolism */}
+            </StudyDisclosure>
+          ) : null}
         {hasSymbolismSemantics && sem ? (
-          <section
-            className="border-l-2 border-ochre/45 pl-5 sm:pl-7"
-            aria-labelledby="symbolism-heading"
-          >
-            <h2
-              id="symbolism-heading"
-              className="mb-5 font-mono text-[10px] uppercase tracking-label text-ochre/90"
-            >
-              Symbolism
-            </h2>
-            <div className="max-w-prose space-y-5 text-sm leading-relaxed text-muted">
+          <StudyDisclosure title="Symbolism">
+            <div className="max-w-prose space-y-5 text-base leading-relaxed text-bone/85">
               {hasText(sem.interpretation) ? (
                 <p className="text-base leading-relaxed text-bone/90">{sem.interpretation}</p>
               ) : null}
               {sem.imagery.length > 0 ? (
                 <div>
-                  <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <h3 className="mb-2 text-base font-semibold text-bone">
                     Imagery
                   </h3>
                   <ul className="list-inside list-disc space-y-1.5 marker:text-ochre/60">
@@ -408,7 +331,7 @@ export function CardReferenceBody({
               ) : null}
               {sym && sym.colors.length > 0 ? (
                 <div>
-                  <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <h3 className="mb-2 text-base font-semibold text-bone">
                     Colors
                   </h3>
                   <p>{sym.colors.join(" · ")}</p>
@@ -416,29 +339,20 @@ export function CardReferenceBody({
               ) : null}
               {sym && hasText(sym.direction) ? (
                 <div>
-                  <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <h3 className="mb-2 text-base font-semibold text-bone">
                     Direction
                   </h3>
                   <p className="whitespace-pre-line">{sym.direction}</p>
                 </div>
               ) : null}
             </div>
-          </section>
+          </StudyDisclosure>
         ) : hasSymbolismStructure && sym ? (
-          <section
-            className="border-l-2 border-ochre/45 pl-5 sm:pl-7"
-            aria-labelledby="symbolism-heading"
-          >
-            <h2
-              id="symbolism-heading"
-              className="mb-5 font-mono text-[10px] uppercase tracking-label text-ochre/90"
-            >
-              Symbolism
-            </h2>
-            <div className="max-w-prose space-y-5 text-sm leading-relaxed text-muted">
+          <StudyDisclosure title="Symbolism">
+            <div className="max-w-prose space-y-5 text-base leading-relaxed text-bone/85">
               {sym.objects.length > 0 ? (
                 <div>
-                  <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <h3 className="mb-2 text-base font-semibold text-bone">
                     Imagery
                   </h3>
                   <ul className="list-inside list-disc space-y-1.5 marker:text-ochre/60">
@@ -450,7 +364,7 @@ export function CardReferenceBody({
               ) : null}
               {sym.colors.length > 0 ? (
                 <div>
-                  <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <h3 className="mb-2 text-base font-semibold text-bone">
                     Colors
                   </h3>
                   <p>{sym.colors.join(" · ")}</p>
@@ -458,45 +372,27 @@ export function CardReferenceBody({
               ) : null}
               {hasText(sym.direction) ? (
                 <div>
-                  <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <h3 className="mb-2 text-base font-semibold text-bone">
                     Direction
                   </h3>
                   <p className="whitespace-pre-line">{sym.direction}</p>
                 </div>
               ) : null}
             </div>
-          </section>
+          </StudyDisclosure>
         ) : hasSymbolismProse ? (
-          <section
-            className="border-l-2 border-ochre/45 pl-5 sm:pl-7"
-            aria-labelledby="symbolism-heading"
-          >
-            <h2
-              id="symbolism-heading"
-              className="mb-5 font-mono text-[10px] uppercase tracking-label text-ochre/90"
-            >
-              Symbolism
-            </h2>
-            <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-muted">
+          <StudyDisclosure title="Symbolism">
+            <p className="max-w-prose whitespace-pre-line text-base leading-relaxed text-bone/85">
               {card.symbolism}
             </p>
-          </section>
+          </StudyDisclosure>
         ) : null}
 
-        {/* Study Disclosures */}
-        {hasStudyDisclosures ? (
-          <div className="space-y-3">
-            <h2 className="font-mono text-[10px] uppercase tracking-label text-faint">
-              Study &amp; Attribution
-            </h2>
-            <div className="flex flex-col gap-3">
               {hasCorrespondences && km ? (
                 <StudyDisclosure
                   title="Correspondences"
-                  subtitle="Elements, astrology, letters, paths"
-                  defaultOpen
                 >
-                  <dl className="grid max-w-prose grid-cols-1 gap-x-8 gap-y-3 font-mono text-xs leading-relaxed text-muted sm:grid-cols-2">
+                  <dl className="grid max-w-prose grid-cols-1 gap-x-8 gap-y-3 text-base leading-relaxed text-bone/85 sm:grid-cols-2">
                     {hasText(km.element) ? (
                       <>
                         <dt className="text-faint">Element</dt>
@@ -539,13 +435,12 @@ export function CardReferenceBody({
 
               {hasGrammarSection ? (
                 <StudyDisclosure
-                  title="Grammar of the card"
-                  subtitle={grammarSubtitleParts.join(" · ")}
+                  title="Number and suit"
                 >
-                  <div className="max-w-prose space-y-6 text-sm leading-relaxed text-muted">
+                  <div className="max-w-prose space-y-6 text-base leading-relaxed text-bone/85">
                     {hasText(card.archetype) ? (
                       <div>
-                        <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-1.5 text-base font-semibold text-bone">
                           Archetype
                         </h3>
                         <p>{card.archetype}</p>
@@ -553,17 +448,17 @@ export function CardReferenceBody({
                     ) : null}
                     {hasText(card.numerology) ? (
                       <div>
-                        <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-1.5 text-base font-semibold text-bone">
                           Numerology
                         </h3>
-                        <p className="whitespace-pre-line font-mono text-sm text-bone/90">
+                        <p className="whitespace-pre-line text-sm text-bone/90">
                           {card.numerology}
                         </p>
                       </div>
                     ) : null}
                     {hasText(card.suitMeaning) || hasSuitPhilosophy ? (
                       <div>
-                        <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-1.5 text-base font-semibold text-bone">
                           Suit logic
                         </h3>
                         <div className="space-y-4">
@@ -572,7 +467,7 @@ export function CardReferenceBody({
                             <>
                               {hasText(card.suitPhilosophy.shadow) ? (
                                 <div>
-                                  <h4 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-faint">
+                                  <h4 className="mb-1.5 text-base font-semibold text-bone">
                                     Shadow
                                   </h4>
                                   <p>{card.suitPhilosophy.shadow}</p>
@@ -580,7 +475,7 @@ export function CardReferenceBody({
                               ) : null}
                               {card.suitPhilosophy.progression.length > 0 ? (
                                 <div>
-                                  <h4 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-faint">
+                                  <h4 className="mb-1.5 text-base font-semibold text-bone">
                                     Progression
                                   </h4>
                                   <ul className="list-inside list-disc space-y-1 marker:text-faint">
@@ -600,19 +495,19 @@ export function CardReferenceBody({
               ) : null}
 
               {hasText(card.description) ? (
-                <StudyDisclosure title="Notes" subtitle="Editorial and historical context">
-                  <p className="max-w-prose whitespace-pre-line text-sm leading-relaxed text-muted">
+                <StudyDisclosure title="Background">
+                  <p className="max-w-prose whitespace-pre-line text-base leading-relaxed text-bone/85">
                     {card.description}
                   </p>
                 </StudyDisclosure>
               ) : null}
 
               {hasPatterns ? (
-                <StudyDisclosure title="Interpretation patterns" subtitle="Systems and reversals">
-                  <div className="max-w-prose space-y-5 text-sm leading-relaxed text-muted">
+                <StudyDisclosure title="Ways to read it">
+                  <div className="max-w-prose space-y-5 text-base leading-relaxed text-bone/85">
                     {hasText(card.interpretationPatterns.developmentalRole) ? (
                       <div>
-                        <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-1.5 text-base font-semibold text-bone">
                           Development
                         </h3>
                         <p>{card.interpretationPatterns.developmentalRole}</p>
@@ -620,7 +515,7 @@ export function CardReferenceBody({
                     ) : null}
                     {card.interpretationPatterns.systemLinks.length > 0 ? (
                       <div>
-                        <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-1.5 text-base font-semibold text-bone">
                           System links
                         </h3>
                         <ul className="list-inside list-disc space-y-1 marker:text-faint">
@@ -632,7 +527,7 @@ export function CardReferenceBody({
                     ) : null}
                     {card.interpretationPatterns.reversalModes.length > 0 ? (
                       <div>
-                        <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-1.5 text-base font-semibold text-bone">
                           Reversal modes
                         </h3>
                         <ul className="list-inside list-disc space-y-1 marker:text-faint">
@@ -647,11 +542,11 @@ export function CardReferenceBody({
               ) : null}
 
               {hasRelationshipGroups ? (
-                <StudyDisclosure title="Relationships" subtitle="Similar, contrasting, sequence">
-                  <div className="max-w-prose space-y-5 text-sm leading-relaxed text-muted">
+                <StudyDisclosure title="Related cards">
+                  <div className="max-w-prose space-y-5 text-base leading-relaxed text-bone/85">
                     {relationships.similar.length > 0 ? (
                       <div>
-                        <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-2 text-base font-semibold text-bone">
                           Similar
                         </h3>
                         <CardLinkList cards={relationships.similar} backSearch={backSearch} />
@@ -659,7 +554,7 @@ export function CardReferenceBody({
                     ) : null}
                     {relationships.contrasting.length > 0 ? (
                       <div>
-                        <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                        <h3 className="mb-2 text-base font-semibold text-bone">
                           Contrasting
                         </h3>
                         <CardLinkList cards={relationships.contrasting} backSearch={backSearch} />
@@ -668,13 +563,13 @@ export function CardReferenceBody({
                     {relationships.previous.length > 0 || relationships.next.length > 0 ? (
                       <div className="grid gap-5 sm:grid-cols-2">
                         <div>
-                          <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                          <h3 className="mb-2 text-base font-semibold text-bone">
                             Previous
                           </h3>
                           <CardLinkList cards={relationships.previous} backSearch={backSearch} />
                         </div>
                         <div>
-                          <h3 className="mb-2 font-mono text-[10px] uppercase tracking-label text-muted">
+                          <h3 className="mb-2 text-base font-semibold text-bone">
                             Next
                           </h3>
                           <CardLinkList cards={relationships.next} backSearch={backSearch} />
@@ -687,17 +582,17 @@ export function CardReferenceBody({
 
               {card.arcana === "major" && fidelityLoading ? (
                 <p
-                  className="border border-dashed border-line px-4 py-3 font-mono text-[10px] text-faint"
+                  className="border border-dashed border-line px-4 py-3 text-sm text-faint"
                   aria-busy="true"
                 >
                   Loading attributed sources…
                 </p>
               ) : null}
               {fidelityMajor ? (
-                <StudyDisclosure title="Sources" subtitle="Attributed major arcana">
+                <StudyDisclosure title="Sources">
                   <Suspense
                     fallback={
-                      <p className="font-mono text-[10px] text-faint" aria-busy="true">
+                      <p className="text-sm text-faint" aria-busy="true">
                         …
                       </p>
                     }
@@ -706,9 +601,7 @@ export function CardReferenceBody({
                   </Suspense>
                 </StudyDisclosure>
               ) : null}
-            </div>
-          </div>
-        ) : null}
+        </div>
       </div>
     </div>
   );

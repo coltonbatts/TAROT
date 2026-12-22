@@ -4,24 +4,17 @@ import { soundscape } from "../lib/audio/soundscape";
 import { randomSeed, readingQuery, todaySeed } from "../lib/deck/reading";
 import { SPREADS } from "../lib/deck/spreads";
 import { runViewTransition } from "../lib/navigation/viewTransition";
-import {
-  ELEMENT_THEMES,
-  filterCards,
-  formatCardMetaShort,
-  formatMajorRoman,
-  getCardElement,
-  tarotCards,
-  type TarotCard,
-} from "../lib/tarot";
-import { tarotCardThumbnailPath } from "../lib/tarot/thumbnailPath";
-import { TarotCardImage } from "./TarotCardImage";
+import { filterCards, tarotCards, type TarotCard } from "../lib/tarot";
+import { tidyKeywords } from "../lib/ui/words";
+import { CardArt } from "./CardArt";
+import { ArrowIcon, CloseIcon, SearchIcon } from "./Icons";
 
 type ActionItem = {
   id: string;
-  section: "Navigation" | "Spreads" | "Cards" | "Tools";
   title: string;
-  subtitle: string;
-  badge?: string;
+  /** Extra words that should find this item. */
+  words: string;
+  note?: string;
   card?: TarotCard;
   onSelect: () => void;
 };
@@ -55,124 +48,58 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const items = useMemo<ActionItem[]>(() => {
     const q = query.trim().toLowerCase();
 
-    const navActions: ActionItem[] = [
-      {
-        id: "nav-library",
-        section: "Navigation",
-        title: "The Complete Deck",
-        subtitle: "Browse & filter all 78 Pamela Colman Smith cards",
-        badge: "Library",
-        onSelect: () => go("/"),
-      },
-      {
-        id: "nav-reading",
-        section: "Navigation",
-        title: "Reading Table",
-        subtitle: "Deterministic spreads with Elemental Dignity synthesis",
-        badge: "Reading",
-        onSelect: () => go(`/reading?${readingQuery(todaySeed(), "journey", false)}`),
-      },
-      {
-        id: "nav-atlas",
-        section: "Navigation",
-        title: "Constellation & Tree of Life Atlas",
-        subtitle: "Interactive 78-card relationship map & Kabbalistic Etz Chaim",
-        badge: "Atlas",
-        onSelect: () => go("/atlas"),
-      },
-      {
-        id: "nav-compare",
-        section: "Navigation",
-        title: "Compare Studio",
-        subtitle: "Side-by-side Elemental Dignity matrix & correspondences",
-        badge: "Compare",
-        onSelect: () => go("/compare"),
-      },
-      {
-        id: "nav-study",
-        section: "Navigation",
-        title: "Golden Dawn Study Reference",
-        subtitle: "Attributed sources, suits, pip grammar, reversals & paths",
-        badge: "Study",
-        onSelect: () => go("/system"),
-      },
+    const action = (id: string, title: string, words: string, to: string): ActionItem => ({
+      id,
+      title,
+      words,
+      onSelect: () => go(to),
+    });
+    const pages = [
+      action("today", "Today’s card", "daily home", "/"),
+      action("read", "Do a reading", "spread deal", `/reading?${readingQuery(todaySeed(), "journey", false)}`),
+      action("own", "Use my own cards", "enter drew draw deck physical reading", "/reading?spread=draw&mine="),
+      action("cards", "All cards", "library deck browse", "/cards"),
+      action("learn", "Learn the basics", "help beginner how", "/learn"),
+      action("atlas", "Atlas", "map connections constellation", "/atlas"),
+      action("tree", "Tree of Life", "kabbalah etz chaim sephiroth", "/atlas?mode=tree"),
+      action("compare", "Compare cards", "side by side", "/compare"),
+      action("study", "Study", "golden dawn sources reversals", "/system"),
     ];
-
-    const spreadActions: ActionItem[] = SPREADS.map((s) => ({
-      id: `spread-${s.id}`,
-      section: "Spreads",
-      title: `Deal ${s.name}`,
-      subtitle: `${s.positions.length} ${s.positions.length === 1 ? "card" : "cards"} · ${s.note}`,
-      badge: `${s.positions.length} cards`,
-      onSelect: () => go(`/reading?${readingQuery(randomSeed(), s.id, false)}`),
-    }));
-
-    const toolActions: ActionItem[] = [
-      {
-        id: "tool-daily",
-        section: "Tools",
-        title: "Today's Single Draw",
-        subtitle: `Deterministic seed #${todaySeed()}`,
-        badge: "Daily",
-        onSelect: () => go(`/reading?${readingQuery(todaySeed(), "draw", false)}`),
+    const spreads = SPREADS.map((s) =>
+      action(
+        `spread-${s.id}`,
+        `Deal ${s.name}`,
+        `spread reading ${s.positions.length}`,
+        `/reading?${readingQuery(randomSeed(), s.id, false)}`,
+      ),
+    );
+    const sound: ActionItem = {
+      id: "sound",
+      title: soundscape.isEnabled() ? "Turn card sounds off" : "Turn card sounds on",
+      words: "audio mute",
+      onSelect: () => {
+        soundscape.toggle();
+        onClose();
       },
-      {
-        id: "tool-tree",
-        section: "Tools",
-        title: "Open Tree of Life (Etz Chaim)",
-        subtitle: "10 Sephiroth & 22 Major Arcana paths",
-        badge: "Kabbalah",
-        onSelect: () => go("/atlas?mode=tree"),
-      },
-      {
-        id: "tool-audio",
-        section: "Tools",
-        title: soundscape.isEnabled() ? "Mute Acoustic Soundscape" : "Enable Acoustic Soundscape",
-        subtitle: "Procedural parchment flip & harmonic Major Arcana chimes",
-        badge: soundscape.isEnabled() ? "On" : "Off",
-        onSelect: () => {
-          soundscape.toggle();
-          onClose();
-        },
-      },
-    ];
+    };
 
-    const matchedCards = q
-      ? filterCards(tarotCards, "all", q).slice(0, 12)
-      : tarotCards.slice(0, 6);
+    if (!q) return [...pages, ...spreads, sound];
 
-    const cardActions: ActionItem[] = matchedCards.map((card) => {
-      const el = getCardElement(card);
-      const roman = card.arcana === "major" ? formatMajorRoman(card.number) : "";
-      return {
+    const cards: ActionItem[] = filterCards(tarotCards, "all", q)
+      .slice(0, 12)
+      .map((card) => ({
         id: `card-${card.slug}`,
-        section: "Cards",
-        title: roman ? `${roman} · ${card.name}` : card.name,
-        subtitle: [
-          formatCardMetaShort(card),
-          el ? ELEMENT_THEMES[el].label : null,
-          card.meanings.upright.keywords.slice(0, 3).join(", "),
-        ]
-          .filter(Boolean)
-          .join(" — "),
-        badge: el ? ELEMENT_THEMES[el].sigil : "✦",
+        title: card.name,
+        words: "",
+        note: tidyKeywords(card.meanings.upright.keywords).join(", "),
         card,
         onSelect: () => go(`/cards/${card.slug}`),
-      };
-    });
-
-    if (!q) {
-      return [...navActions, ...spreadActions.slice(0, 3), ...toolActions, ...cardActions];
-    }
-
-    const matchAction = (a: ActionItem) =>
-      `${a.title} ${a.subtitle} ${a.badge ?? ""}`.toLowerCase().includes(q);
-
+      }));
     return [
-      ...cardActions,
-      ...spreadActions.filter(matchAction),
-      ...navActions.filter(matchAction),
-      ...toolActions.filter(matchAction),
+      ...cards,
+      ...[...pages, ...spreads, sound].filter((a) =>
+        `${a.title} ${a.words}`.toLowerCase().includes(q),
+      ),
     ];
   }, [query]);
 
@@ -212,115 +139,65 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-void/75 px-4 pt-[12vh] backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-bone/50 px-4 pt-[10vh]"
       role="dialog"
       aria-modal="true"
-      aria-label="Command palette"
+      aria-label="Search"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="obsidian-panel animate-fade-up w-full max-w-2xl overflow-hidden border-line-strong">
-        {/* Search Input */}
-        <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
-          <span className="font-mono text-xs text-ochre" aria-hidden>
-            ✦
-          </span>
+      <div className="obsidian-panel w-full max-w-xl overflow-hidden shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-line py-2 pl-5 pr-2">
+          <SearchIcon className="shrink-0" />
           <input
             ref={inputRef}
             type="search"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="search-results"
+            aria-activedescendant={items[activeIdx] ? `search-${items[activeIdx].id}` : undefined}
+            aria-label="Search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to any card, spread, element, astrology, or route…"
-            className="min-w-0 flex-1 bg-transparent font-body text-base text-bone outline-none placeholder:text-faint"
+            placeholder="Find a card or a page"
+            className="h-12 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-faint focus-visible:outline-none"
           />
-          <kbd className="border border-line bg-void px-1.5 py-0.5 font-mono text-[10px] text-faint">
-            ESC
-          </kbd>
+          <button type="button" onClick={onClose} aria-label="Close search" className="icon-btn">
+            <CloseIcon />
+          </button>
         </div>
-
-        {/* Results */}
-        <ul
-          ref={listRef}
-          className="max-h-[56vh] overflow-y-auto divide-y divide-line/40 p-1.5"
-          role="listbox"
-        >
+        <ul ref={listRef} id="search-results" role="listbox" className="max-h-[60vh] overflow-y-auto p-2">
           {items.length === 0 ? (
-            <li className="px-4 py-10 text-center font-body text-sm text-muted">
-              No matching cards or commands for &ldquo;{query}&rdquo;.
-            </li>
+            <li className="px-4 py-10 text-center text-muted">Nothing found for “{query}”.</li>
           ) : (
-            items.map((item, idx) => {
-              const active = idx === activeIdx;
-              const prevSection = idx > 0 ? items[idx - 1]?.section : null;
-              const showHeader = prevSection !== item.section;
-
-              return (
-                <li key={item.id} className="border-none">
-                  {showHeader ? (
-                    <div className="px-3 pb-1 pt-2.5 font-mono text-[9px] uppercase tracking-label text-faint">
-                      {item.section}
-                    </div>
-                  ) : null}
-                  <button
-                    type="button"
-                    data-idx={idx}
-                    role="option"
-                    aria-selected={active}
-                    onMouseEnter={() => setActiveIdx(idx)}
-                    onClick={item.onSelect}
-                    className={[
-                      "flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
-                      active
-                        ? "bg-inset text-bone ring-1 ring-inset ring-ochre/45"
-                        : "text-muted hover:bg-inset/50 hover:text-bone",
-                    ].join(" ")}
-                  >
-                    {item.card ? (
-                      <div className="h-10 w-7 shrink-0 overflow-hidden border border-line/70 bg-void">
-                        <TarotCardImage
-                          src={tarotCardThumbnailPath(item.card.imagePath)}
-                          highResSrc={item.card.imagePath}
-                          alt=""
-                          className="h-full w-full object-contain"
-                        />
-                      </div>
-                    ) : (
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center border border-line/70 bg-void font-mono text-[11px] text-ochre/90">
-                        {item.section === "Spreads"
-                          ? "◈"
-                          : item.section === "Tools"
-                            ? "◎"
-                            : "→"}
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-display text-sm font-medium text-bone">
-                        {item.title}
-                      </p>
-                      <p className="truncate font-mono text-[10px] text-faint">{item.subtitle}</p>
-                    </div>
-                    {item.badge ? (
-                      <span className="shrink-0 border border-line/70 bg-void/80 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-muted">
-                        {item.badge}
-                      </span>
-                    ) : null}
-                  </button>
-                </li>
-              );
-            })
+            items.map((item, idx) => (
+              <li
+                key={item.id}
+                id={`search-${item.id}`}
+                data-idx={idx}
+                role="option"
+                aria-selected={idx === activeIdx}
+                onMouseEnter={() => setActiveIdx(idx)}
+                onClick={item.onSelect}
+                className={`flex min-h-12 cursor-pointer items-center gap-4 rounded-xl px-3 py-2 ${
+                  idx === activeIdx ? "bg-inset" : ""
+                }`}
+              >
+                {item.card ? (
+                  <span className="block w-10 shrink-0">
+                    <CardArt card={item.card} />
+                  </span>
+                ) : null}
+                <span className="min-w-0 flex-1">
+                  <span className="block text-lg font-medium leading-tight">{item.title}</span>
+                  {item.note ? <span className="block truncate text-sm text-muted">{item.note}</span> : null}
+                </span>
+                {idx === activeIdx ? <ArrowIcon width={20} height={20} /> : null}
+              </li>
+            ))
           )}
         </ul>
-
-        {/* Footer hints */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-void/70 px-4 py-2 font-mono text-[10px] text-faint">
-          <div className="flex items-center gap-3">
-            <span>↑↓ Navigate</span>
-            <span>↵ Open</span>
-            <span>ESC Close</span>
-          </div>
-          <span>78 cards · 5 spreads · Tree of Life</span>
-        </div>
       </div>
     </div>
   );
@@ -341,29 +218,18 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
 
   if (!open) return null;
 
-  const groups = [
-    {
-      title: "Global",
-      rows: [
-        ["⌘ K / Ctrl K", "Open Command Palette"],
-        ["/", "Focus Library search"],
-        ["?", "Toggle Keyboard Shortcuts"],
-      ],
-    },
-    {
-      title: "Card Detail Stage",
-      rows: [
-        ["← / →", "Previous / Next card in deck"],
-        ["R", "Flip Upright ↔ Reversed"],
-        ["Z", "Toggle 2.5× Archival Inspection Loupe"],
-        ["C", "Open card in Compare Studio"],
-      ],
-    },
+  const rows = [
+    ["⌘ K", "Search"],
+    ["/", "Search the cards page"],
+    ["← →", "Previous or next card"],
+    ["R", "Turn a card upside down"],
+    ["Z", "Zoom in on a card"],
+    ["C", "Compare a card"],
   ];
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-void/75 px-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-bone/50 px-4"
       role="dialog"
       aria-modal="true"
       aria-label="Keyboard shortcuts"
@@ -371,39 +237,21 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="obsidian-panel animate-fade-up w-full max-w-md border-line-strong p-6">
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <h2 className="font-mono text-[10px] uppercase tracking-label text-ochre">
-            Keyboard Shortcuts
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="font-mono text-xs text-muted hover:text-bone"
-          >
-            ESC
+      <div className="obsidian-panel w-full max-w-md p-6 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-2xl">Keyboard shortcuts</h2>
+          <button type="button" autoFocus onClick={onClose} aria-label="Close" className="icon-btn">
+            <CloseIcon />
           </button>
         </div>
-
-        <div className="mt-5 space-y-6">
-          {groups.map((g) => (
-            <div key={g.title} className="space-y-2.5">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-faint">
-                {g.title}
-              </p>
-              <dl className="space-y-2">
-                {g.rows.map(([keys, desc]) => (
-                  <div key={keys} className="flex items-center justify-between gap-4 text-sm">
-                    <dt className="font-body text-bone/90">{desc}</dt>
-                    <dd className="shrink-0 border border-line bg-void px-2 py-0.5 font-mono text-[10px] text-ochre">
-                      {keys}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+        <dl className="mt-4 space-y-3">
+          {rows.map(([keys, what]) => (
+            <div key={keys} className="flex items-center justify-between gap-4">
+              <dt>{what}</dt>
+              <dd className="rounded-lg bg-inset px-2.5 py-1 font-semibold">{keys}</dd>
             </div>
           ))}
-        </div>
+        </dl>
       </div>
     </div>
   );

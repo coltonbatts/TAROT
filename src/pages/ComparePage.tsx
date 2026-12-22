@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { CardArt } from "../components/CardArt";
 import { TarotCardImage } from "../components/TarotCardImage";
 import { soundscape } from "../lib/audio/soundscape";
 import {
@@ -168,28 +169,24 @@ export function ComparePage() {
   }, [cards]);
 
   useEffect(() => {
-    document.title = cards.length >= 2 ? `Compare · ${cards.length} cards · Tarot` : "Compare · Tarot";
+    document.title = cards.length >= 2 ? `Compare · ${cards.length} cards · Magpie Tarot` : "Compare · Magpie Tarot";
   }, [cards.length]);
 
   return (
-    <article className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-8 sm:px-6 lg:px-8">
+    <article className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-8 sm:px-8">
       {/* Header & Inline Card Picker */}
-      <header className="mb-10 space-y-6 border-b border-line pb-8">
+      <header className="mb-10 space-y-6 pb-2">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-2">
-            <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
-              Side-by-Side Study · Elemental Dignity Matrix · Up to {MAX_CARDS} Cards
-            </p>
-            <h1 className="font-display text-[clamp(1.85rem,4vw,2.75rem)] font-medium tracking-tight text-bone">
-              Compare Studio
-            </h1>
+            <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">Compare cards</h1>
+            <p className="text-lg">Up to {MAX_CARDS}, side by side.</p>
           </div>
 
           {cards.length > 0 ? (
             <button
               type="button"
               onClick={() => updateSpecs([])}
-              className="border border-line bg-panel px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-line-strong hover:text-bone"
+              className="border border-line bg-panel px-3 py-1.5 text-[15px] text-muted transition hover:border-line-strong hover:text-bone"
             >
               Clear all ({cards.length})
             </button>
@@ -200,7 +197,7 @@ export function ComparePage() {
         <div className="relative max-w-lg">
           <label className="flex items-center border border-line bg-panel/90 px-3.5 py-2.5 focus-within:border-ochre/70">
             <span className="sr-only">Add a card to compare</span>
-            <span className="mr-2.5 font-mono text-xs text-faint" aria-hidden>
+            <span className="mr-2.5 text-[15px] text-faint" aria-hidden>
               +
             </span>
             <input
@@ -211,22 +208,22 @@ export function ComparePage() {
               placeholder={
                 cards.length >= MAX_CARDS
                   ? `Maximum of ${MAX_CARDS} cards reached`
-                  : "Add a card by name, suit, element, or keyword…"
+                  : "Add a card"
               }
-              className="min-w-0 flex-1 bg-transparent font-body text-sm text-bone outline-none placeholder:text-faint disabled:opacity-50"
+              className="min-w-0 flex-1 bg-transparent font-body text-[15px] text-bone outline-none placeholder:text-faint disabled:opacity-50"
             />
           </label>
 
           {pickerResults.length > 0 ? (
             <ul className="obsidian-panel absolute left-0 right-0 top-full z-20 mt-1 max-h-72 overflow-y-auto border-line-strong">
               {pickerResults.map((c) => (
-                <li key={c.slug} className="border-b border-line/50 last:border-b-0">
+                <li key={c.slug} className="border-b border-line last:border-b-0">
                   <button
                     type="button"
                     onClick={() => addCard(c.slug)}
                     className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-inset"
                   >
-                    <div className="h-10 w-7 shrink-0 overflow-hidden border border-line/60 bg-void">
+                    <div className="h-10 w-7 shrink-0 overflow-hidden border border-line bg-void">
                       <TarotCardImage
                         src={tarotCardThumbnailPath(c.imagePath)}
                         highResSrc={c.imagePath}
@@ -235,12 +232,12 @@ export function ComparePage() {
                       />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="font-display text-sm text-bone">{c.name}</p>
-                      <p className="font-mono text-[10px] uppercase tracking-wider text-faint">
+                      <p className="font-display text-[15px] text-bone">{c.name}</p>
+                      <p className="text-[15px] text-faint">
                         {formatCardMetaShort(c)}
                       </p>
                     </div>
-                    <span className="font-mono text-[10px] uppercase text-ochre">Add</span>
+                    <span className="text-[15px] text-ochre">Add</span>
                   </button>
                 </li>
               ))}
@@ -248,45 +245,39 @@ export function ComparePage() {
           ) : null}
         </div>
 
-        {/* Curated quick pairings when < 2 cards */}
         {cards.length < 2 ? (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
-              Curated studies:
-            </span>
+          <ul className="grid grid-cols-2 gap-3 pt-2 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
             {CURATED_PAIRS.map((pair) => (
-              <button
-                key={pair.label}
-                type="button"
-                onClick={() =>
-                  updateSpecs(pair.slugs.map((slug) => ({ slug, orientation: "upright" })))
-                }
-                className="obsidian-chip px-2.5 py-1 font-mono text-[10px] text-muted transition hover:border-ochre/60 hover:text-bone"
-              >
-                {pair.label}
-              </button>
+              <li key={pair.label}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSpecs(pair.slugs.map((slug) => ({ slug, orientation: "upright" })))
+                  }
+                  className="group block w-full rounded-[20px] bg-inset px-3 py-5 text-center"
+                >
+                  <span className="flex justify-center">
+                    {pair.slugs.map((slug, i) => {
+                      const c = getCardBySlug(slug);
+                      return c ? (
+                        <span
+                          key={slug}
+                          className={`block w-[56px] transition-transform duration-300 group-hover:-translate-y-1 sm:w-[76px] ${i ? "-ml-6" : ""}`}
+                        >
+                          <CardArt card={c} />
+                        </span>
+                      ) : null;
+                    })}
+                  </span>
+                  <span className="mt-4 block font-semibold leading-tight">{pair.label}</span>
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : null}
       </header>
 
-      {cards.length === 0 ? (
-        <div className="obsidian-panel max-w-xl p-8 text-sm leading-relaxed text-muted">
-          <p className="font-display text-lg text-bone">Pick cards above to begin comparing</p>
-          <p className="mt-2">
-            Search for any card above, load one of the curated studies, or select multiple cards
-            from the{" "}
-            <Link to="/" className="text-bone underline decoration-line underline-offset-4">
-              Library
-            </Link>{" "}
-            or{" "}
-            <Link to="/atlas" className="text-bone underline decoration-line underline-offset-4">
-              Constellation Atlas
-            </Link>
-            .
-          </p>
-        </div>
-      ) : (
+      {cards.length === 0 ? null : (
         <div className="space-y-10">
           {/* Overlap & Elemental Dignity Matrix */}
           {cards.length >= 2 ? (
@@ -295,28 +286,28 @@ export function ComparePage() {
                 <div className="grid gap-6 md:grid-cols-3">
                   {sharedKw.length > 0 ? (
                     <div>
-                      <h2 className="mb-2 font-mono text-[10px] uppercase tracking-label text-ochre/90">
+                      <h2 className="mb-2 text-base font-semibold text-bone">
                         Shared keywords
                       </h2>
-                      <p className="text-sm leading-relaxed text-bone/90">
+                      <p className="text-[15px] leading-relaxed text-bone/90">
                         {sharedKw.join(" · ")}
                       </p>
                     </div>
                   ) : null}
                   {element ? (
                     <div>
-                      <h2 className="mb-2 font-mono text-[10px] uppercase tracking-label text-ochre/90">
+                      <h2 className="mb-2 text-base font-semibold text-bone">
                         Shared element
                       </h2>
-                      <p className="text-sm text-bone/90">{element}</p>
+                      <p className="text-[15px] text-bone/90">{element}</p>
                     </div>
                   ) : null}
                   {datasetLines.length > 0 ? (
                     <div className="md:col-span-2">
-                      <h2 className="mb-2 font-mono text-[10px] uppercase tracking-label text-ochre/90">
+                      <h2 className="mb-2 text-base font-semibold text-bone">
                         Recorded relationships
                       </h2>
-                      <ul className="list-inside list-disc space-y-1 font-mono text-[11px] text-muted">
+                      <ul className="list-inside list-disc space-y-1 text-[15px] text-muted">
                         {datasetLines.map((line) => (
                           <li key={line}>{line}</li>
                         ))}
@@ -327,9 +318,9 @@ export function ComparePage() {
               ) : null}
 
               {dignityPairs.length > 0 ? (
-                <div className="border-t border-line/60 pt-5">
-                  <h2 className="mb-3 font-mono text-[10px] uppercase tracking-label text-ochre/90">
-                    Golden Dawn Elemental Dignity Matrix
+                <div className="border-t border-line pt-5">
+                  <h2 className="mb-3 text-base font-semibold text-bone">
+                    How their elements get along
                   </h2>
                   <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {dignityPairs.map(({ a, b, dignity }) => {
@@ -342,19 +333,19 @@ export function ComparePage() {
                       return (
                         <div
                           key={`${a.slug}-${b.slug}`}
-                          className="border border-line/70 bg-void/65 p-3.5"
+                          className="border border-line bg-void/65 p-3.5"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-mono text-[11px] text-bone">
+                            <span className="text-[15px] text-bone">
                               {a.name} × {b.name}
                             </span>
                             <span
-                              className={`border px-1.5 py-0.5 font-mono text-[9px] uppercase ${badge}`}
+                              className={`border px-1.5 py-0.5 text-[15px] ${badge}`}
                             >
                               {dignity.label}
                             </span>
                           </div>
-                          <p className="mt-1.5 font-body text-xs leading-relaxed text-muted">
+                          <p className="mt-1.5 font-body text-[15px] leading-relaxed text-muted">
                             {dignity.summary}
                           </p>
                         </div>
@@ -394,7 +385,7 @@ export function ComparePage() {
                       aria-pressed={reversed}
                       onClick={() => toggleOrientation(card.slug)}
                       className={[
-                        "border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition",
+                        "border px-2.5 py-1  text-[15px]   transition",
                         reversed
                           ? "border-blood bg-blood/30 text-bone"
                           : "border-line bg-inset text-muted hover:text-bone",
@@ -406,16 +397,16 @@ export function ComparePage() {
                     <div className="flex items-center gap-2">
                       <Link
                         to={`/atlas?card=${encodeURIComponent(card.slug)}`}
-                        title="Locate in Constellation Atlas"
-                        className="font-mono text-[10px] text-faint transition hover:text-ochre"
+                        title="Find in the Atlas"
+                        className="text-[15px] text-faint transition hover:text-ochre"
                       >
-                        ◈ Atlas
+                        Atlas
                       </Link>
                       <button
                         type="button"
                         onClick={() => removeCard(card.slug)}
                         aria-label={`Remove ${card.name} from comparison`}
-                        className="px-1.5 py-1 font-mono text-xs text-faint transition hover:text-bone"
+                        className="px-1.5 py-1 text-[15px] text-faint transition hover:text-bone"
                       >
                         ×
                       </button>
@@ -424,9 +415,9 @@ export function ComparePage() {
 
                   <Link
                     to={reversed ? `/cards/${card.slug}?orientation=reversed` : `/cards/${card.slug}`}
-                    className="mb-5 block outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+                    className="mb-5 block outline-none  "
                   >
-                    <div className="mx-auto aspect-[2/3] max-w-[190px] overflow-hidden border border-line/70 bg-void">
+                    <div className="mx-auto aspect-card max-w-[230px] ">
                       <TarotCardImage
                         src={tarotCardThumbnailPath(card.imagePath)}
                         highResSrc={card.imagePath}
@@ -440,30 +431,30 @@ export function ComparePage() {
                     </div>
                   </Link>
 
-                  <h2 className="font-display text-xl font-medium leading-tight">
+                  <h2 className="font-display text-xl leading-tight">
                     <Link
                       to={reversed ? `/cards/${card.slug}?orientation=reversed` : `/cards/${card.slug}`}
-                      className="text-bone hover:text-bone-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
+                      className="text-bone hover:text-bone-50  "
                     >
                       {card.name}
                     </Link>
                   </h2>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-ochre/85">
+                    <span className="text-[15px] text-ochre/85">
                       {formatCardMetaShort(card)}
                     </span>
                     {elTheme ? (
-                      <span className={`font-mono text-[10px] ${elTheme.textClass}`}>
+                      <span className={`text-[15px] ${elTheme.textClass}`}>
                         {elTheme.sigil} {elTheme.label}
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1 font-mono text-[10px] leading-relaxed text-faint">
+                  <p className="mt-1 text-[15px] leading-relaxed text-faint">
                     {formatReferenceMetaLine(card)}
                   </p>
 
                   {card.knowledgeMetadata?.astrology ? (
-                    <p className="mt-2 font-mono text-[10px] text-muted">
+                    <p className="mt-2 text-[15px] text-muted">
                       {card.knowledgeMetadata.astrology}
                       {card.knowledgeMetadata.hebrewLetter
                         ? ` · ${card.knowledgeMetadata.hebrewLetter}`
@@ -471,28 +462,28 @@ export function ComparePage() {
                     </p>
                   ) : null}
 
-                  <div className="mt-5 space-y-2.5 border-t border-line/70 pt-4">
-                    <h3 className="font-mono text-[10px] uppercase tracking-label text-muted">
-                      {ori}
+                  <div className="mt-5 space-y-2.5 border-t border-line pt-4">
+                    <h3 className="text-[15px] text-muted">
+                      {reversed ? "Reversed" : "Upright"}
                     </h3>
                     {meaning.keywords.length ? (
-                      <p className="font-mono text-[11px] leading-relaxed text-bone/90">
+                      <p className="text-[15px] leading-relaxed text-bone/90">
                         {meaning.keywords.join(" · ")}
                       </p>
                     ) : null}
                     {meaning.summary ? (
-                      <p className="font-body text-sm leading-relaxed text-muted">
+                      <p className="font-body text-[15px] leading-relaxed text-muted">
                         {meaning.summary}
                       </p>
                     ) : null}
                   </div>
 
                   {card.interpretationPatterns.systemLinks.length ? (
-                    <div className="mt-5 border-t border-line/50 pt-4">
-                      <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-label text-faint">
+                    <div className="mt-5 border-t border-line pt-4">
+                      <h3 className="mb-1.5 text-[15px] text-faint">
                         System links
                       </h3>
-                      <ul className="space-y-1 font-mono text-[11px] text-faint">
+                      <ul className="space-y-1 text-[15px] text-faint">
                         {card.interpretationPatterns.systemLinks.map((line) => (
                           <li key={line}>{line}</li>
                         ))}
@@ -507,9 +498,9 @@ export function ComparePage() {
           {/* Correspondence Matrix Table when 2+ cards */}
           {cards.length >= 2 ? (
             <section className="obsidian-panel overflow-x-auto" aria-label="Correspondence comparison table">
-              <table className="w-full min-w-[600px] border-collapse text-left text-xs">
+              <table className="w-full min-w-[600px] border-collapse text-left text-[15px]">
                 <thead>
-                  <tr className="border-b border-line bg-inset/70 font-mono text-[10px] uppercase tracking-label text-muted">
+                  <tr className="border-b border-line bg-inset/70 text-[15px] text-muted">
                     <th className="px-4 py-3 font-normal">Attribute</th>
                     {cards.map((c) => (
                       <th key={c.slug} className="px-4 py-3 font-normal text-bone">
@@ -518,7 +509,7 @@ export function ComparePage() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line/40 font-mono text-[11px] text-muted">
+                <tbody className="divide-y divide-line text-[15px] text-muted">
                   <tr>
                     <td className="px-4 py-3 text-faint">Element</td>
                     {cards.map((c) => {

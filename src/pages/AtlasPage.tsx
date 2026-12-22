@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { TarotCardImage } from "../components/TarotCardImage";
+import { CardArt } from "../components/CardArt";
 import { soundscape } from "../lib/audio/soundscape";
 import {
   ALL_ELEMENTS,
@@ -144,6 +144,13 @@ function computeConstellationNodes(): NodePos[] {
   return nodes;
 }
 
+const SUIT_OF: Record<CanonicalElement, string> = {
+  fire: "Wands",
+  water: "Cups",
+  air: "Swords",
+  earth: "Pentacles",
+};
+
 export function AtlasPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const mode: AtlasMode = searchParams.get("mode") === "tree" ? "tree" : "constellation";
@@ -163,7 +170,7 @@ export function AtlasPage() {
   const selectedNode = nodeBySlug.get(selectedSlug) ?? nodes[0]!;
 
   useEffect(() => {
-    document.title = mode === "tree" ? "Tree of Life · Atlas · Tarot" : "Constellation · Atlas · Tarot";
+    document.title = mode === "tree" ? "Tree of Life · Atlas · Magpie Tarot" : "Constellation · Atlas · Magpie Tarot";
   }, [mode]);
 
   useEffect(() => {
@@ -201,6 +208,14 @@ export function AtlasPage() {
     return { edges, connectedSlugs, groups: g };
   }, [focusNode, nodeBySlug]);
 
+  // Draw connected cards above the rest, and the focused one on top of everything.
+  const layer = (n: NodePos) =>
+    n.card.slug === focusNode.card.slug
+      ? 2
+      : focusRelations.connectedSlugs.has(n.card.slug)
+        ? 1
+        : 0;
+
   const sephirahMap = useMemo(() => new Map(SEPHIROTH.map((s) => [s.num, s])), []);
 
   const sephirahCards = useMemo(() => {
@@ -226,54 +241,41 @@ export function AtlasPage() {
   }, [selectedNode]);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 pb-24 pt-8 sm:px-6 lg:px-8">
-      {/* Header */}
-      <header className="mb-8 flex flex-col gap-5 border-b border-line pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-2xl space-y-2">
-          <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
-            Interactive Symbolic Cartography · 78 Nodes
-          </p>
-          <h1 className="font-display text-[clamp(1.85rem,4vw,2.75rem)] font-medium leading-tight tracking-tight text-bone">
-            {mode === "constellation" ? "Archetypal Constellation" : "Kabbalistic Tree of Life"}
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-8 sm:px-8">
+      <header className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">
+            {mode === "constellation" ? "How the cards connect" : "Tree of Life"}
           </h1>
-          <p className="font-body text-sm leading-relaxed text-muted sm:text-base">
+          <p className="mt-3 text-lg">
             {mode === "constellation"
-              ? "Explore the complete 78-card relationship web. Hover or select any node to illuminate similar, contrasting, and sequential currents across Major and Minor Arcana."
-              : "The Golden Dawn Etz Chaim — click any of the 22 Major Arcana paths or the 10 Sephiroth to inspect their Hebrew letters, planetary paths, and corresponding Minor pip quartets."}
+              ? "Tap a card to see its friends and opposites."
+              : "Tap a path for its Major card, or a circle for its four Minor cards."}
           </p>
         </div>
-
         <div
-          className="inline-flex self-start border border-line bg-panel p-1 lg:self-auto"
+          className="inline-flex self-start rounded-full border border-bone/30 p-1 lg:self-auto"
           role="group"
-          aria-label="Atlas visualization mode"
+          aria-label="Map"
         >
-          <button
-            type="button"
-            aria-pressed={mode === "constellation"}
-            onClick={() => setMode("constellation")}
-            className={[
-              "px-4 py-2 font-mono text-[10px] uppercase tracking-archive transition-colors",
-              mode === "constellation"
-                ? "bg-inset text-bone ring-1 ring-inset ring-ochre/50"
-                : "text-muted hover:text-bone",
-            ].join(" ")}
-          >
-            Constellation (78)
-          </button>
-          <button
-            type="button"
-            aria-pressed={mode === "tree"}
-            onClick={() => setMode("tree")}
-            className={[
-              "px-4 py-2 font-mono text-[10px] uppercase tracking-archive transition-colors",
-              mode === "tree"
-                ? "bg-inset text-bone ring-1 ring-inset ring-ochre/50"
-                : "text-muted hover:text-bone",
-            ].join(" ")}
-          >
-            Tree of Life (Etz Chaim)
-          </button>
+          {(
+            [
+              ["constellation", "Card map"],
+              ["tree", "Tree of Life"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={mode === id}
+              onClick={() => setMode(id)}
+              className={`min-h-10 rounded-full px-5 text-[15px] font-semibold transition-colors ${
+                mode === id ? "bg-bone text-panel" : "hover:bg-bone/10"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
         </div>
       </header>
 
@@ -283,16 +285,16 @@ export function AtlasPage() {
           {mode === "constellation" ? (
             <>
               {/* Filter strip */}
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line/60 pb-4">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Highlight element">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Highlight">
                   {(["all", "major", ...ALL_ELEMENTS] as const).map((f) => {
                     const active = elementFilter === f;
                     const label =
                       f === "all"
-                        ? "All 78"
+                        ? "All"
                         : f === "major"
-                          ? "Major 22"
-                          : `${ELEMENT_THEMES[f].sigil} ${ELEMENT_THEMES[f].label}`;
+                          ? "Major"
+                          : SUIT_OF[f];
                     return (
                       <button
                         key={f}
@@ -300,10 +302,10 @@ export function AtlasPage() {
                         aria-pressed={active}
                         onClick={() => setElementFilter(f)}
                         className={[
-                          "border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition",
+                          "border px-4 min-h-10 font-semibold  text-[15px]   transition",
                           active
-                            ? "border-ochre/65 bg-inset text-bone"
-                            : "border-line/70 bg-void/60 text-muted hover:border-line-strong hover:text-bone",
+                            ? "border-bone bg-bone text-panel"
+                            : "border-line bg-void/60 text-muted hover:border-line-strong hover:text-bone",
                         ].join(" ")}
                       >
                         {label}
@@ -313,12 +315,12 @@ export function AtlasPage() {
                 </div>
 
                 {/* Legend */}
-                <div className="flex flex-wrap items-center gap-4 font-mono text-[10px] text-faint">
+                <div className="flex flex-wrap items-center gap-4 text-[15px] text-faint">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-0.5 w-4 bg-ochre" /> Similar
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-0.5 w-4 bg-blood" /> Contrasting
+                    <span className="h-0.5 w-4 bg-blood" /> Opposite
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-0.5 w-4 bg-bone/50" /> Sequence
@@ -327,7 +329,8 @@ export function AtlasPage() {
               </div>
 
               {/* Orbital SVG */}
-              <div className="mx-auto aspect-square w-full max-w-[740px]">
+              <div className="-mx-4 overflow-x-auto sm:mx-0">
+              <div className="mx-auto aspect-square w-full min-w-[680px] max-w-[740px]">
                 <svg
                   viewBox="0 0 800 800"
                   className="h-full w-full select-none"
@@ -336,8 +339,8 @@ export function AtlasPage() {
                 >
                   <defs>
                     <radialGradient id="atlasCenterGlow" cx="50%" cy="50%" r="50%">
-                      <stop offset="0%" stopColor="rgba(191,164,113,0.14)" />
-                      <stop offset="65%" stopColor="rgba(191,164,113,0.02)" />
+                      <stop offset="0%" stopColor="rgba(232,185,60,0.35)" />
+                      <stop offset="65%" stopColor="rgba(232,185,60,0.06)" />
                       <stop offset="100%" stopColor="transparent" />
                     </radialGradient>
                   </defs>
@@ -350,7 +353,7 @@ export function AtlasPage() {
                     cy={CY}
                     r={175}
                     fill="none"
-                    stroke="rgba(191,164,113,0.22)"
+                    stroke="rgba(23,24,28,0.12)"
                     strokeWidth="1"
                   />
                   <circle
@@ -358,7 +361,7 @@ export function AtlasPage() {
                     cy={CY}
                     r={278}
                     fill="none"
-                    stroke="rgba(233,228,219,0.09)"
+                    stroke="rgba(23,24,28,0.1)"
                     strokeDasharray="3 6"
                     strokeWidth="1"
                   />
@@ -367,7 +370,7 @@ export function AtlasPage() {
                     cy={CY}
                     r={348}
                     fill="none"
-                    stroke="rgba(233,228,219,0.07)"
+                    stroke="rgba(23,24,28,0.1)"
                     strokeWidth="1"
                   />
 
@@ -376,43 +379,43 @@ export function AtlasPage() {
                     x={682}
                     y={130}
                     textAnchor="middle"
-                    className="fill-ember/80 font-mono text-[10px] uppercase tracking-[0.22em]"
+                    className="fill-ember text-[17px] font-semibold"
                   >
-                    🜂 Wands · Fire
+                    Wands
                   </text>
                   <text
                     x={682}
                     y={684}
                     textAnchor="middle"
-                    className="fill-abyss/80 font-mono text-[10px] uppercase tracking-[0.22em]"
+                    className="fill-abyss text-[17px] font-semibold"
                   >
-                    🜄 Cups · Water
+                    Cups
                   </text>
                   <text
                     x={118}
                     y={684}
                     textAnchor="middle"
-                    className="fill-gale/80 font-mono text-[10px] uppercase tracking-[0.22em]"
+                    className="fill-gale text-[17px] font-semibold"
                   >
-                    🜁 Swords · Air
+                    Swords
                   </text>
                   <text
                     x={118}
                     y={130}
                     textAnchor="middle"
-                    className="fill-moss/80 font-mono text-[10px] uppercase tracking-[0.22em]"
+                    className="fill-moss text-[17px] font-semibold"
                   >
-                    🜃 Pentacles · Earth
+                    Pentacles
                   </text>
 
                   {/* Active relationship splines */}
                   {focusRelations.edges.map(({ target, kind }) => {
                     const stroke =
                       kind === "similar"
-                        ? "rgba(191, 164, 113, 0.85)"
+                        ? "#1b5877"
                         : kind === "contrasting"
-                          ? "rgba(196, 72, 72, 0.85)"
-                          : "rgba(233, 228, 219, 0.48)";
+                          ? "#b5341f"
+                          : "rgba(23,24,28,0.45)";
                     // Curve softly toward center
                     const qx = (focusNode.x + target.x) * 0.35 + CX * 0.3;
                     const qy = (focusNode.y + target.y) * 0.35 + CY * 0.3;
@@ -422,7 +425,7 @@ export function AtlasPage() {
                         d={`M ${focusNode.x} ${focusNode.y} Q ${qx} ${qy} ${target.x} ${target.y}`}
                         fill="none"
                         stroke={stroke}
-                        strokeWidth={kind === "sequence" ? 1.25 : 1.75}
+                        strokeWidth={kind === "sequence" ? 1.75 : 2.5}
                         strokeDasharray={kind === "contrasting" ? "5 4" : undefined}
                       />
                     );
@@ -432,19 +435,10 @@ export function AtlasPage() {
                   <g className="pointer-events-none">
                     <text
                       x={CX}
-                      y={CY - 12}
-                      textAnchor="middle"
-                      className="fill-ochre/85 font-mono text-[9px] uppercase tracking-[0.26em]"
-                    >
-                      {focusNode.card.arcana === "major"
-                        ? `Major ${formatMajorRoman(focusNode.card.number)}`
-                        : formatCardMetaShort(focusNode.card)}
-                    </text>
-                    <text
-                      x={CX}
                       y={CY + 12}
                       textAnchor="middle"
-                      className="fill-bone font-display text-[20px] font-medium"
+                      className="fill-bone font-display text-[24px]"
+                      style={{ paintOrder: "stroke", stroke: "#fffaf0", strokeWidth: 8, strokeLinejoin: "round" }}
                     >
                       {focusNode.card.name}
                     </text>
@@ -452,14 +446,14 @@ export function AtlasPage() {
                       x={CX}
                       y={CY + 34}
                       textAnchor="middle"
-                      className="fill-muted font-mono text-[10px]"
+                      className="fill-muted text-[15px]"
                     >
-                      {focusRelations.edges.length} recorded links
+                      {focusRelations.edges.length} connections
                     </text>
                   </g>
 
                   {/* 78 Nodes */}
-                  {nodes.map((node) => {
+                  {[...nodes].sort((a, b) => layer(a) - layer(b)).map((node) => {
                     const isFocused = node.card.slug === focusNode.card.slug;
                     const isSelected = node.card.slug === selectedSlug;
                     const isConnected = focusRelations.connectedSlugs.has(node.card.slug);
@@ -470,23 +464,14 @@ export function AtlasPage() {
                         ? node.card.arcana === "major"
                         : node.element === elementFilter);
 
-                    const accent = node.element
-                      ? ELEMENT_THEMES[node.element].accent
-                      : "#bfa471";
-
                     const opacity = !matchesFilter
-                      ? 0.14
+                      ? 0.12
                       : isFocused || isConnected
                         ? 1
-                        : 0.45;
+                        : 0.82;
 
-                    const radius = isFocused
-                      ? 9
-                      : isSelected
-                        ? 7.5
-                        : node.card.arcana === "major"
-                          ? 6
-                          : 4.8;
+                    const w = isFocused ? 58 : node.card.arcana === "major" ? 38 : 27;
+                    const h = w / 0.585;
 
                     return (
                       <g
@@ -510,41 +495,32 @@ export function AtlasPage() {
                           }
                         }}
                       >
-                        {isFocused || isSelected ? (
-                          <circle
-                            r={radius + 6}
-                            fill="none"
-                            stroke={accent}
-                            strokeOpacity={0.55}
-                            strokeWidth="1.2"
-                          />
-                        ) : null}
-                        <circle
-                          r={radius}
-                          fill={isFocused ? "#f7f3eb" : node.card.arcana === "major" ? "#14141a" : accent}
-                          stroke={accent}
-                          strokeWidth={node.card.arcana === "major" ? 1.8 : 1}
+                        <rect
+                          x={-w / 2 - 2}
+                          y={-h / 2 - 2}
+                          width={w + 4}
+                          height={h + 4}
+                          rx={w * 0.09}
+                          fill={isFocused || isSelected || isConnected ? "#17181c" : "transparent"}
                         />
-                        {isFocused || (isConnected && node.card.slug !== focusNode.card.slug) ? (
-                          <text
-                            y={-radius - 7}
-                            textAnchor="middle"
-                            className="pointer-events-none fill-bone font-mono text-[9.5px]"
-                            style={{ textShadow: "0 1px 6px rgba(0,0,0,0.95)" }}
-                          >
-                            {node.card.name}
-                          </text>
-                        ) : null}
+                        <image
+                          href={tarotCardThumbnailPath(node.card.imagePath)}
+                          x={-w / 2}
+                          y={-h / 2}
+                          width={w}
+                          height={h}
+                        />
                       </g>
                     );
                   })}
                 </svg>
               </div>
+              </div>
             </>
           ) : (
             /* MODE 2: Interactive Kabbalistic Tree of Life (Etz Chaim) */
             <div className="mx-auto w-full max-w-[640px] py-2">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line/60 pb-3 font-mono text-[10px] uppercase tracking-wider text-faint">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 text-[15px] text-faint">
                 <span>Pillar of Severity</span>
                 <span className="text-ochre/85">Pillar of Mildness</span>
                 <span>Pillar of Mercy</span>
@@ -557,9 +533,9 @@ export function AtlasPage() {
                 aria-label="Interactive Kabbalistic Tree of Life showing 10 Sephiroth and 22 Major Arcana paths"
               >
                 {/* Pillar vertical guides */}
-                <line x1="135" y1="120" x2="135" y2="475" stroke="rgba(233,228,219,0.06)" strokeDasharray="3 5" />
-                <line x1="300" y1="45" x2="300" y2="680" stroke="rgba(191,164,113,0.1)" strokeDasharray="3 5" />
-                <line x1="465" y1="120" x2="465" y2="475" stroke="rgba(233,228,219,0.06)" strokeDasharray="3 5" />
+                <line x1="135" y1="120" x2="135" y2="475" stroke="rgba(23,24,28,0.12)" strokeDasharray="3 5" />
+                <line x1="300" y1="45" x2="300" y2="680" stroke="rgba(23,24,28,0.12)" strokeDasharray="3 5" />
+                <line x1="465" y1="120" x2="465" y2="475" stroke="rgba(23,24,28,0.12)" strokeDasharray="3 5" />
 
                 {/* 22 Major Arcana Paths */}
                 {TREE_PATHS.map((path) => {
@@ -604,10 +580,10 @@ export function AtlasPage() {
                         y2={sB.y}
                         stroke={
                           isActive
-                            ? "#bfa471"
+                            ? "#1b5877"
                             : isConnectedToSeph
-                              ? "rgba(191,164,113,0.65)"
-                              : "rgba(233,228,219,0.18)"
+                              ? "#1b5877"
+                              : "rgba(23,24,28,0.25)"
                         }
                         strokeWidth={isActive ? 3.2 : isConnectedToSeph ? 2 : 1.3}
                       />
@@ -615,17 +591,17 @@ export function AtlasPage() {
                       <circle
                         cx={midX}
                         cy={midY}
-                        r={isActive ? 12 : 9.5}
-                        fill={isActive ? "#bfa471" : "#0c0c10"}
-                        stroke={isActive ? "#f7f3eb" : "rgba(233,228,219,0.22)"}
+                        r={isActive ? 15 : 12.5}
+                        fill={isActive ? "#1b5877" : "#fffaf0"}
+                        stroke={isActive ? "#1b5877" : "rgba(23,24,28,0.35)"}
                         strokeWidth="1"
                       />
                       <text
                         x={midX}
-                        y={midY + 3.2}
+                        y={midY + 4}
                         textAnchor="middle"
                         className={[
-                          "pointer-events-none font-mono text-[8.5px]",
+                          "pointer-events-none  text-[11px]",
                           isActive ? "fill-void font-semibold" : "fill-muted",
                         ].join(" ")}
                       >
@@ -654,30 +630,30 @@ export function AtlasPage() {
                     >
                       {active || linkedByPath ? (
                         <circle
-                          r={34}
+                          r={44}
                           fill="none"
-                          stroke="#bfa471"
+                          stroke="#1b5877"
                           strokeOpacity={active ? 0.75 : 0.4}
                           strokeWidth="1.2"
                         />
                       ) : null}
                       <circle
-                        r={27}
-                        fill={active ? "#1a1712" : "#0c0c10"}
-                        stroke={active || linkedByPath ? "#bfa471" : "rgba(233,228,219,0.34)"}
+                        r={37}
+                        fill={active ? "#e8b93c" : "#fffaf0"}
+                        stroke={active || linkedByPath ? "#1b5877" : "rgba(23,24,28,0.5)"}
                         strokeWidth={active ? 2 : 1.3}
                       />
                       <text
-                        y={-4}
+                        y={-5}
                         textAnchor="middle"
-                        className="pointer-events-none fill-ochre font-mono text-[10px] font-medium"
+                        className="pointer-events-none fill-ochre text-[15px] font-medium"
                       >
                         {seph.num}
                       </text>
                       <text
-                        y={10}
+                        y={13}
                         textAnchor="middle"
-                        className="pointer-events-none fill-bone font-display text-[11px]"
+                        className="pointer-events-none fill-bone font-body text-[13px] font-semibold"
                       >
                         {seph.name}
                       </text>
@@ -690,7 +666,7 @@ export function AtlasPage() {
         </section>
 
         {/* Right: Obsidian Live Inspector Panel */}
-        <aside className="obsidian-panel space-y-6 p-6 xl:sticky xl:top-24">
+        <aside className="obsidian-panel space-y-6 p-6 xl:sticky xl:top-6">
           {mode === "tree" && selectedSephirah != null ? (
             /* Sephirah Inspector (shows the 4 Minor pip cards of that number) */
             (() => {
@@ -701,24 +677,24 @@ export function AtlasPage() {
               return (
                 <div className="space-y-5">
                   <div className="border-b border-line pb-4">
-                    <p className="font-mono text-[10px] uppercase tracking-label text-ochre">
+                    <p className="text-[15px] text-ochre">
                       Sephirah {seph.num} · Pillar of {seph.pillar}
                     </p>
-                    <h2 className="mt-1 font-display text-2xl font-medium text-bone">
+                    <h2 className="mt-1 font-display text-2xl text-bone">
                       {seph.name}{" "}
                       <span className="font-body text-base italic text-muted">({seph.title})</span>
                     </h2>
-                    <p className="mt-2 font-body text-sm text-muted">{seph.theme}</p>
+                    <p className="mt-2 font-body text-[15px] text-muted">{seph.theme}</p>
                   </div>
 
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                        Corresponding Minor Quartet
+                      <p className="text-[15px] text-faint">
+                        The four cards of this number
                       </p>
                       <Link
                         to={`/compare?${compareFour.toString()}`}
-                        className="font-mono text-[10px] uppercase tracking-wider text-ochre hover:underline"
+                        className="text-[15px] text-ochre hover:underline"
                       >
                         Compare all 4 →
                       </Link>
@@ -730,19 +706,14 @@ export function AtlasPage() {
                           <li key={c.slug}>
                             <Link
                               to={`/cards/${c.slug}`}
-                              className="flex items-center gap-3 border border-line/70 bg-void/60 p-2.5 transition hover:border-ochre/60 hover:bg-inset"
+                              className="flex items-center gap-3 border border-line bg-void/60 p-2.5 transition hover:border-ochre/60 hover:bg-inset"
                             >
-                              <div className="h-12 w-8 shrink-0 overflow-hidden border border-line/60 bg-void">
-                                <TarotCardImage
-                                  src={tarotCardThumbnailPath(c.imagePath)}
-                                  highResSrc={c.imagePath}
-                                  alt=""
-                                  className="h-full w-full object-contain"
-                                />
+                              <div className="w-9 shrink-0">
+                                <CardArt card={c} />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="font-display text-sm text-bone">{c.name}</p>
-                                <p className="truncate font-mono text-[10px] text-muted">
+                                <p className="font-display text-[15px] text-bone">{c.name}</p>
+                                <p className="truncate text-[15px] text-muted">
                                   {el ? `${ELEMENT_THEMES[el].sigil} ${ELEMENT_THEMES[el].label}` : ""} ·{" "}
                                   {c.meanings.upright.keywords.slice(0, 3).join(", ")}
                                 </p>
@@ -770,37 +741,29 @@ export function AtlasPage() {
               return (
                 <div className="space-y-5">
                   <div className="flex gap-4 border-b border-line pb-5">
-                    <Link
-                      to={`/cards/${card.slug}`}
-                      className="h-32 w-[86px] shrink-0 overflow-hidden border border-line-strong bg-void transition hover:border-ochre"
-                    >
-                      <TarotCardImage
-                        src={tarotCardThumbnailPath(card.imagePath)}
-                        highResSrc={card.imagePath}
-                        alt={card.name}
-                        className="h-full w-full object-contain"
-                      />
+                    <Link to={`/cards/${card.slug}`} className="block w-[96px] shrink-0">
+                      <CardArt card={card} alt={card.name} />
                     </Link>
 
                     <div className="min-w-0 flex-1 space-y-1.5">
-                      <p className="font-mono text-[10px] uppercase tracking-label text-ochre">
+                      <p className="text-[15px] text-ochre">
                         {card.arcana === "major"
                           ? `Major ${formatMajorRoman(card.number)}`
                           : formatCardMetaShort(card)}
                       </p>
-                      <h2 className="font-display text-2xl font-medium leading-tight text-bone">
+                      <h2 className="font-display text-2xl leading-tight text-bone">
                         {card.name}
                       </h2>
                       <div className="flex flex-wrap gap-1.5 pt-1">
                         {el ? (
                           <span
-                            className={`border px-2 py-0.5 font-mono text-[10px] uppercase ${ELEMENT_THEMES[el].borderClass} ${ELEMENT_THEMES[el].textClass}`}
+                            className={`border px-2 py-0.5 text-[15px] ${ELEMENT_THEMES[el].borderClass} ${ELEMENT_THEMES[el].textClass}`}
                           >
                             {ELEMENT_THEMES[el].sigil} {ELEMENT_THEMES[el].label}
                           </span>
                         ) : null}
                         {card.knowledgeMetadata?.astrology ? (
-                          <span className="border border-line bg-void px-2 py-0.5 font-mono text-[10px] text-muted">
+                          <span className="border border-line bg-void px-2 py-0.5 text-[15px] text-muted">
                             {card.knowledgeMetadata.astrology}
                           </span>
                         ) : null}
@@ -809,8 +772,8 @@ export function AtlasPage() {
                   </div>
 
                   {activePath && mode === "tree" ? (
-                    <div className="border border-ochre/35 bg-inset/60 p-3.5 font-mono text-[11px]">
-                      <p className="text-[9px] uppercase tracking-label text-ochre">
+                    <div className="border border-ochre/35 bg-inset/60 p-3.5 text-[15px]">
+                      <p className="text-[15px] text-ochre">
                         Golden Dawn Path
                       </p>
                       <p className="mt-1 text-bone">
@@ -823,19 +786,19 @@ export function AtlasPage() {
                     </div>
                   ) : null}
 
-                  <p className="font-body text-sm leading-relaxed text-bone/85">
+                  <p className="font-body text-[15px] leading-relaxed text-bone/85">
                     {card.meanings.upright.summary}
                   </p>
 
                   {/* Relationships */}
-                  <div className="space-y-3 border-t border-line/70 pt-4">
-                    <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                      Connected Currents
+                  <div className="space-y-3 border-t border-line pt-4">
+                    <p className="text-[15px] text-faint">
+                      Connected cards
                     </p>
 
                     {groups.similar.length > 0 ? (
                       <div>
-                        <span className="mb-1.5 block font-mono text-[9px] uppercase tracking-wider text-ochre">
+                        <span className="mb-1.5 block text-[15px] text-ochre">
                           Similar
                         </span>
                         <div className="flex flex-wrap gap-1.5">
@@ -847,7 +810,7 @@ export function AtlasPage() {
                                 soundscape.playTick();
                                 setSelectedSlug(c.slug);
                               }}
-                              className="border border-line bg-void/70 px-2 py-1 font-mono text-[10px] text-bone/90 transition hover:border-ochre"
+                              className="border border-line bg-void px-3 py-1.5 text-[15px] text-bone/90 transition hover:border-ochre"
                             >
                               {c.name}
                             </button>
@@ -858,8 +821,8 @@ export function AtlasPage() {
 
                     {groups.contrasting.length > 0 ? (
                       <div>
-                        <span className="mb-1.5 block font-mono text-[9px] uppercase tracking-wider text-ember">
-                          Contrasting
+                        <span className="mb-1.5 block text-[15px] text-ember">
+                          Opposite
                         </span>
                         <div className="flex flex-wrap gap-1.5">
                           {groups.contrasting.map((c) => (
@@ -870,7 +833,7 @@ export function AtlasPage() {
                                 soundscape.playTick();
                                 setSelectedSlug(c.slug);
                               }}
-                              className="border border-blood/50 bg-blood/15 px-2 py-1 font-mono text-[10px] text-bone/90 transition hover:border-blood"
+                              className="border border-line bg-void px-3 py-1.5 text-[15px] text-bone/90 transition hover:border-bone"
                             >
                               {c.name}
                             </button>
@@ -880,33 +843,26 @@ export function AtlasPage() {
                     ) : null}
 
                     {dignitySample && firstRelated ? (
-                      <div className="border border-line/70 bg-void/60 p-3">
-                        <p className="font-mono text-[9px] uppercase tracking-label text-faint">
+                      <div className="border border-line bg-void/60 p-3">
+                        <p className="text-[15px] text-faint">
                           Elemental Dignity · vs {firstRelated.name}
                         </p>
-                        <p className="mt-1 font-mono text-[11px] text-ochre">
+                        <p className="mt-1 text-[15px] text-ochre">
                           {dignitySample.label}
                         </p>
-                        <p className="mt-0.5 font-body text-xs text-muted">
+                        <p className="mt-0.5 font-body text-[15px] text-muted">
                           {dignitySample.summary}
                         </p>
                       </div>
                     ) : null}
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex flex-wrap gap-2 border-t border-line/70 pt-4">
-                    <Link
-                      to={`/cards/${card.slug}`}
-                      className="flex-1 border border-ochre/65 bg-blood/25 px-3.5 py-2 text-center font-mono text-[10px] uppercase tracking-archive text-bone transition hover:border-ochre hover:bg-blood/40"
-                    >
-                      Open Entry →
+                  <div className="flex flex-wrap gap-2 border-t border-line pt-5">
+                    <Link to={`/cards/${card.slug}`} className="btn btn-ink">
+                      See the full card
                     </Link>
-                    <Link
-                      to={compareRelativesHref}
-                      className="border border-line bg-inset px-3 py-2 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-line-strong hover:text-bone"
-                    >
-                      Compare web
+                    <Link to={compareRelativesHref} className="btn">
+                      Compare
                     </Link>
                   </div>
                 </div>

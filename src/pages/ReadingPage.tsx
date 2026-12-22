@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ReadingCard } from "../components/ReadingCard";
-import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
+import { CardPicker } from "../components/CardPicker";
+import { CloseIcon, OptionsIcon, SpreadPicture, SuitIcon } from "../components/Icons";
+import { ReadingPanel } from "../components/ReadingPanel";
+import { SpreadTable } from "../components/SpreadTable";
 import { soundscape } from "../lib/audio/soundscape";
 import {
   drawReading,
@@ -11,10 +13,39 @@ import {
   randomSeed,
   readingQuery,
   todaySeed,
+  type DrawnCard,
+  type Reading,
 } from "../lib/deck/reading";
 import { DEFAULT_SPREAD_ID, SPREADS, getSpread, type SpreadId } from "../lib/deck/spreads";
 import { formatReadingAsMarkdown, synthesizeReading } from "../lib/deck/synthesis";
-import { ELEMENT_THEMES, applyAmbientAura } from "../lib/tarot";
+import {
+  ELEMENT_THEMES,
+  type CanonicalElement,
+  type TarotCard,
+  type TarotSuit,
+} from "../lib/tarot";
+import {
+  formatOwnCards,
+  ownCardsQuery,
+  parseOwnCards,
+  readOwnCard,
+  type OwnCard,
+} from "../lib/ui/ownCards";
+import { useWash } from "../lib/ui/useWash";
+
+/** What a table full of one element is about, in plain words. */
+const ELEMENT_SUIT: Record<CanonicalElement, TarotSuit> = {
+  fire: "wands",
+  water: "cups",
+  air: "swords",
+  earth: "pentacles",
+};
+const ELEMENT_WORDS: Record<CanonicalElement, { name: string; about: string }> = {
+  fire: { name: "Energy", about: "This one is about energy, drive and what you want." },
+  water: { name: "Feeling", about: "This one is about feelings and the people close to you." },
+  air: { name: "Thought", about: "This one is about thoughts, words and decisions." },
+  earth: { name: "Everyday life", about: "This one is about work, money, home and health." },
+};
 
 const JOURNAL_KEY = "tarot.journal.v1";
 
@@ -28,6 +59,8 @@ type SavedReading = {
   question: string;
   notes?: string;
   cards: string[];
+  /** Cards from the visitor's own deck, as they appear in the link. */
+  mine?: string;
 };
 
 function loadJournal(): SavedReading[] {
@@ -51,7 +84,6 @@ function persistJournal(entries: SavedReading[]) {
 
 export function ReadingPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const reducedMotion = usePrefersReducedMotion();
 
   const rawSpread = searchParams.get("spread");
   const spreadId: SpreadId = isSpreadId(rawSpread) ? rawSpread : DEFAULT_SPREAD_ID;
@@ -59,14 +91,63 @@ export function ReadingPage() {
   const seed = normalizeSeed(searchParams.get("s"), todaySeed());
   const spread = getSpread(spreadId);
 
-  const theReading = useMemo(
-    () => drawReading(seed, spreadId, reversed),
-    [seed, spreadId, reversed],
+  // `mine` in the address means the cards come from the visitor's own deck, not a deal.
+  const rawMine = searchParams.get("mine");
+  const isOwn = rawMine !== null;
+  const ownCards = useMemo(
+    () => (rawMine === null ? [] : parseOwnCards(rawMine, spread.positions.length)),
+    [rawMine, spread],
+  );
+  const mine = formatOwnCards(ownCards);
+
+  /** What lies in each position. Null only while someone is still adding their own cards. */
+  const slots = useMemo<Array<DrawnCard | null>>(
+    () =>
+      isOwn
+        ? spread.positions.map((p, i) => readOwnCard(ownCards[i] ?? null, p))
+        : drawReading(seed, spreadId, reversed).drawn,
+    [isOwn, ownCards, seed, spread, spreadId, reversed],
+  );
+  const theReading = useMemo<Reading>(
+    () => ({
+      seed: isOwn ? 0 : seed,
+      spread,
+      reversals: isOwn || reversed,
+      drawn: slots.filter((d): d is DrawnCard => d !== null),
+    }),
+    [isOwn, seed, spread, reversed, slots],
   );
 
   const synthesis = useMemo(() => synthesizeReading(theReading.drawn), [theReading.drawn]);
 
-  const [revealedIndices, setRevealedIndices] = useState<number[]>([]);
+  // Turned cards belong to one deal. Storing the deal's key alongside them means a new deal
+  // starts face down on its very first frame.
+  const dealKey = isOwn ? `mine-${spreadId}` : `${seed}-${spreadId}-${reversed}`;
+  const [turned, setTurned] = useState<{ key: string; cards: number[]; current: number | null }>({
+    key: dealKey,
+    cards: [],
+    current: null,
+  });
+  const live = turned.key === dealKey ? turned : { key: dealKey, cards: [], current: null };
+  // Your own cards are face up as soon as you add them.
+  const revealedIndices = isOwn ? slots.flatMap((d, i) => (d ? [i] : [])) : live.cards;
+  const current =
+    isOwn && (live.current === null || !slots[live.current])
+      ? (revealedIndices[0] ?? null)
+      : live.current;
+  /** Which position the card picker is filling, if it is open. */
+  const [picking, setPicking] = useState<number | null>(null);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const activeSpreadRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // The spread row scrolls sideways on phones; keep the chosen one in sight.
+    const button = activeSpreadRef.current;
+    const row = button?.parentElement;
+    if (button && row)
+      row.scrollLeft = button.offsetLeft - (row.clientWidth - button.offsetWidth) / 2;
+  }, [spreadId]);
   const [question, setQuestion] = useState("");
   const [reflectionNotes, setReflectionNotes] = useState("");
   const [seedPhrase, setSeedPhrase] = useState("");
@@ -79,34 +160,40 @@ export function ReadingPage() {
 
   // Adopt today's seed in the URL on a seedless visit.
   useEffect(() => {
-    if (searchParams.get("s")) return;
+    if (isOwn || searchParams.get("s")) return;
     const next = new URLSearchParams(searchParams);
     next.set("s", String(seed));
     setSearchParams(next, { replace: true });
-  }, [searchParams, seed, setSearchParams]);
+  }, [isOwn, searchParams, seed, setSearchParams]);
 
-  // Reset face-down state when deal parameters change.
   useEffect(() => {
-    setRevealedIndices([]);
     setSavedFeedback(false);
-  }, [seed, spreadId, reversed]);
+  }, [dealKey, mine]);
 
   useEffect(() => {
-    document.title = `${spread.name} · Reading · Tarot`;
+    if (!optionsOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!optionsRef.current?.contains(e.target as Node)) setOptionsOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOptionsOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [optionsOpen]);
+
+  useEffect(() => {
+    document.title = `${spread.name} · Magpie Tarot`;
   }, [spread.name]);
 
-  const totalCards = theReading.drawn.length;
+  const totalCards = spread.positions.length;
   const allRevealed = revealedIndices.length === totalCards && totalCards > 0;
 
-  // Shift ambient elemental aura once spread is revealed
-  useEffect(() => {
-    if (allRevealed && synthesis.dominantElement) {
-      applyAmbientAura(synthesis.dominantElement);
-    } else {
-      applyAmbientAura("default");
-    }
-    return () => applyAmbientAura("default");
-  }, [allRevealed, synthesis.dominantElement]);
+  useWash(current != null ? slots[current]?.card.slug : null);
 
   const setParam = useCallback(
     (key: string, value: string | null, replace = false) => {
@@ -138,35 +225,68 @@ export function ReadingPage() {
     [question, seedPhrase, setParam],
   );
 
-  const toggleCard = useCallback(
-    (idx: number) => {
-      setRevealedIndices((prev) => {
-        const already = prev.includes(idx);
-        if (!already) {
-          const card = theReading.drawn[idx]?.card;
-          soundscape.playCardFlip(card?.arcana === "major");
-        } else {
-          soundscape.playTick();
-        }
-        return already ? prev.filter((i) => i !== idx) : [...prev, idx];
-      });
-    },
-    [theReading.drawn],
-  );
+  /** On a phone the words sit below the table, so bring them into view. */
+  const showPanel = () => {
+    if (window.matchMedia("(max-width: 1023px)").matches) {
+      window.setTimeout(
+        () => panelRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }),
+        450,
+      );
+    }
+  };
 
-  const toggleRevealAll = useCallback(() => {
-    setRevealedIndices((prev) => {
-      const opening = prev.length !== totalCards;
-      if (opening) soundscape.playDeal();
-      else soundscape.playTick();
-      return opening ? Array.from({ length: totalCards }, (_, i) => i) : [];
+  const setOwnCard = (idx: number, own: OwnCard) => {
+    const next = spread.positions.map((_, i) => (i === idx ? own : (ownCards[i] ?? null)));
+    setParam("mine", formatOwnCards(next), true);
+    setTurned({ key: dealKey, cards: [], current: idx });
+  };
+
+  const pickCard = (card: TarotCard) => {
+    if (picking === null) return;
+    soundscape.playCardFlip(card.arcana === "major");
+    setOwnCard(picking, { card, orientation: "upright" });
+    setPicking(null);
+    showPanel();
+  };
+
+  const startOver = () => {
+    soundscape.playTick();
+    setParam("mine", "", true);
+    setReflectionNotes("");
+    setQuestion("");
+  };
+
+  /** Turn a card over, or if it is already face up, just bring it into the panel. */
+  const selectCard = (idx: number) => {
+    const drawn = slots[idx];
+    if (!drawn) {
+      if (isOwn) setPicking(idx);
+      return;
+    }
+    if (revealedIndices.includes(idx)) soundscape.playTick();
+    else soundscape.playCardFlip(drawn.card.arcana === "major");
+    setTurned({
+      key: dealKey,
+      cards: revealedIndices.includes(idx) ? revealedIndices : [...revealedIndices, idx],
+      current: idx,
     });
-  }, [totalCards]);
+    showPanel();
+  };
+
+  const turnAll = () => {
+    soundscape.playDeal();
+    setTurned({
+      key: dealKey,
+      cards: Array.from({ length: totalCards }, (_, i) => i),
+      current: current ?? 0,
+    });
+  };
 
   const permalink = useMemo(() => {
     if (typeof window === "undefined") return "";
-    return `${window.location.origin}/reading?${readingQuery(seed, spreadId, reversed)}`;
-  }, [seed, spreadId, reversed]);
+    const query = isOwn ? ownCardsQuery(spreadId, mine) : readingQuery(seed, spreadId, reversed);
+    return `${window.location.origin}/reading?${query}`;
+  }, [isOwn, mine, seed, spreadId, reversed]);
 
   const copyPermalink = useCallback(async () => {
     try {
@@ -187,13 +307,14 @@ export function ReadingPage() {
       permalink,
     });
     try {
-      await navigator.clipboard.writeText(md);
+      // The heading cites a deal number, which your own cards don't have.
+      await navigator.clipboard.writeText(isOwn ? md.replace(/ — Deal #0$/m, "") : md);
       setCopiedMd(true);
       window.setTimeout(() => setCopiedMd(false), 2000);
     } catch {
       setCopiedMd(false);
     }
-  }, [permalink, question, reflectionNotes, synthesis, theReading]);
+  }, [isOwn, permalink, question, reflectionNotes, synthesis, theReading]);
 
   const saveToJournal = useCallback(() => {
     const entry: SavedReading = {
@@ -203,7 +324,7 @@ export function ReadingPage() {
         day: "numeric",
         year: "numeric",
       }),
-      seed,
+      seed: isOwn ? 0 : seed,
       spreadId,
       spreadName: spread.name,
       reversed,
@@ -212,18 +333,37 @@ export function ReadingPage() {
       cards: theReading.drawn.map(
         (d) => `${d.card.name}${d.orientation === "reversed" ? " (rev)" : ""}`,
       ),
+      ...(isOwn ? { mine } : {}),
     };
     const next = [
       entry,
       ...journal.filter(
-        (j) => !(j.seed === seed && j.spreadId === spreadId && j.reversed === reversed),
+        (j) =>
+          !(isOwn
+            ? // The same card can turn up on another night, so only replace today's.
+              j.mine === mine && j.spreadId === spreadId && j.savedAt === entry.savedAt
+            : j.mine === undefined &&
+              j.seed === seed &&
+              j.spreadId === spreadId &&
+              j.reversed === reversed),
       ),
     ];
     setJournal(next);
     persistJournal(next);
     setSavedFeedback(true);
     window.setTimeout(() => setSavedFeedback(false), 2000);
-  }, [journal, question, reflectionNotes, reversed, seed, spread.name, spreadId, theReading.drawn]);
+  }, [
+    isOwn,
+    journal,
+    mine,
+    question,
+    reflectionNotes,
+    reversed,
+    seed,
+    spread.name,
+    spreadId,
+    theReading.drawn,
+  ]);
 
   const deleteJournalEntry = useCallback(
     (id: string) => {
@@ -252,533 +392,380 @@ export function ReadingPage() {
     return `/compare?${q.toString()}`;
   }, [theReading.drawn]);
 
-  const renderCard = (i: number, compact = false) => {
-    const d = theReading.drawn[i]!;
-    return (
-      <ReadingCard
-        key={`${d.card.slug}-${i}`}
-        ordinal={i + 1}
-        label={d.label}
-        question={d.question}
-        card={d.card}
-        orientation={d.orientation}
-        keywords={d.keywords}
-        reading={d.reading}
-        reducedMotion={reducedMotion}
-        isFace={revealedIndices.includes(i)}
-        compact={compact}
-        onToggle={() => toggleCard(i)}
-      />
-    );
-  };
+  const nextFaceDown = slots.findIndex((_, i) => !revealedIndices.includes(i));
+  const dominant = synthesis.dominantElement;
 
   return (
-    <div className="mx-auto w-full max-w-[1440px] px-4 pb-28 pt-8 sm:px-6 lg:px-8">
-      {/* Header & Controls */}
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="space-y-2">
-            <p className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
-              Deterministic Reading Table · Golden Dawn Synthesis
-            </p>
-            <h1 className="font-display text-[clamp(1.85rem,4vw,2.75rem)] font-medium leading-tight tracking-tight text-bone">
-              {spread.name}
-            </h1>
-            <p className="font-body text-sm italic text-muted sm:text-base">{spread.note}</p>
-          </div>
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-2 sm:px-8">
+      <h1 className="sr-only">Reading: {spread.name}</h1>
 
-          <button
-            type="button"
-            onClick={() => {
-              soundscape.playTick();
-              setParam("s", String(todaySeed()));
-            }}
-            className="self-start border border-line bg-panel px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-ochre/60 hover:text-bone sm:self-auto"
-          >
-            Today&apos;s Seed (#{todaySeed()})
-          </button>
-        </div>
-
-        {/* Spread tabs + Focus question + Deterministic Phrase Hash */}
-        <div className="obsidian-panel space-y-4 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/70 pb-4">
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Choose a spread">
-              {SPREADS.map((s) => {
-                const active = s.id === spread.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      soundscape.playTick();
-                      setParam("spread", s.id, true);
-                    }}
-                    className={[
-                      "border px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre",
-                      active
-                        ? "border-ochre/65 bg-inset text-bone"
-                        : "border-transparent text-muted hover:border-line hover:text-bone",
-                    ].join(" ")}
-                  >
-                    {s.name}
-                    <span className="ml-1.5 tabular-nums text-faint">{s.positions.length}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div
+          role="group"
+          aria-label="Choose a spread"
+          className="relative -mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0"
+        >
+          {SPREADS.map((s) => {
+            const active = s.id === spread.id;
+            return (
               <button
+                key={s.id}
+                ref={active ? activeSpreadRef : undefined}
                 type="button"
-                aria-pressed={reversed}
+                aria-pressed={active}
                 onClick={() => {
                   soundscape.playTick();
-                  setParam("rev", reversed ? null : "1", true);
+                  setParam("spread", s.id, true);
                 }}
-                className={[
-                  "border px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-archive transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong",
-                  reversed
-                    ? "border-blood bg-blood/30 text-bone"
-                    : "border-line bg-void text-muted hover:border-line-strong hover:text-bone",
-                ].join(" ")}
+                className={`flex shrink-0 flex-col items-center justify-end gap-2 rounded-2xl px-3.5 pb-2 pt-3 text-sm font-semibold transition-colors ${
+                  active ? "bg-bone text-panel" : "hover:bg-bone/10"
+                }`}
               >
-                Reversals {reversed ? "On" : "Off"}
+                <span className="flex h-10 items-center text-bone">
+                  <SpreadPicture
+                    id={s.id}
+                    className={s.id === "celtic" || s.id === "house" ? "h-10 w-auto" : "h-7 w-auto"}
+                  />
+                </span>
+                {s.name}
               </button>
-              <button
-                type="button"
-                aria-pressed={allRevealed}
-                onClick={toggleRevealAll}
-                className="border border-line bg-void px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-archive text-muted transition-colors hover:border-line-strong hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-              >
-                {allRevealed ? "Cover all" : "Reveal all"}
-              </button>
-              <button
-                type="button"
-                onClick={deal}
-                className="border border-ochre/65 bg-blood/30 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-archive text-bone transition-colors hover:border-ochre hover:bg-blood/45 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ochre"
-              >
-                Deal again
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <label className="flex min-w-0 items-center gap-2 border-b border-line/60 pb-1.5 focus-within:border-ochre/70">
-              <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-faint">
-                Question
-              </span>
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Optional intention for this deal…"
-                className="min-w-0 flex-1 bg-transparent font-body text-sm text-bone outline-none placeholder:text-faint/80"
-              />
-            </label>
-
-            <form
-              onSubmit={applySeedPhrase}
-              className="flex min-w-0 items-center gap-2 border-b border-line/60 pb-1.5 focus-within:border-ochre/70"
-            >
-              <span className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-faint">
-                Seed Phrase
-              </span>
-              <input
-                type="text"
-                value={seedPhrase}
-                onChange={(e) => setSeedPhrase(e.target.value)}
-                placeholder="Hash any word or number into a seed…"
-                className="min-w-0 flex-1 bg-transparent font-mono text-xs text-bone outline-none placeholder:text-faint/80"
-              />
-              <button
-                type="submit"
-                disabled={!seedPhrase.trim()}
-                className="shrink-0 border border-line bg-void px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-ochre transition hover:border-ochre disabled:opacity-30"
-              >
-                Hash
-              </button>
-            </form>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 font-mono text-[10px] uppercase tabular-nums tracking-wider text-muted">
-            <span>
-              Deal #{seed} · {revealedIndices.length}/{totalCards} revealed
-            </span>
-            {allRevealed ? (
-              <span className="text-ochre/90">
-                {synthesis.majorCount} Major · {synthesis.minorCount} Minor
-                {synthesis.reversedCount ? ` · ${synthesis.reversedCount} Reversed` : ""}
-              </span>
-            ) : (
-              <span className="text-faint">Reveal all cards to unlock synthesis telemetry</span>
-            )}
-          </div>
+            );
+          })}
         </div>
-      </div>
 
-      {/* The Table */}
-      <section aria-label="Dealt cards" className="mt-10">
-        {spreadId === "celtic" ? (
-          /* Authentic 10-card Celtic Cross: 6-card Cruciform Heart + 4-card Staff */
-          <div className="mx-auto grid max-w-[1380px] grid-cols-1 gap-12 xl:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="space-y-4">
-              <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                I. The Cruciform Heart (Positions 01–06)
-              </p>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-                {[0, 1, 2, 3, 4, 5].map((idx) => renderCard(idx, true))}
-              </div>
-            </div>
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          {isOwn ? (
+            <button
+              type="button"
+              onClick={startOver}
+              disabled={!mine}
+              className="btn flex-1 sm:flex-none"
+            >
+              Start over
+            </button>
+          ) : (
+            <button type="button" onClick={deal} className="btn btn-ink flex-1 sm:flex-none">
+              Shuffle
+            </button>
+          )}
+          {!isOwn && !allRevealed ? (
+            <button type="button" onClick={turnAll} className="btn flex-1 sm:flex-none">
+              Turn all
+            </button>
+          ) : null}
+          <div ref={optionsRef} className="relative">
+            <button
+              type="button"
+              aria-expanded={optionsOpen}
+              aria-label="Reading options"
+              onClick={() => setOptionsOpen((v) => !v)}
+              className="icon-btn border border-bone/30"
+            >
+              {optionsOpen ? <CloseIcon /> : <OptionsIcon />}
+            </button>
+            {optionsOpen ? (
+              <div className="absolute right-0 top-full z-30 mt-2 w-[min(340px,calc(100vw-32px))] space-y-5 rounded-[20px] border border-line bg-panel p-5 shadow-[0_24px_60px_-20px_rgb(40_28_10/0.5)]">
+                <label className="block">
+                  <span className="font-semibold">Your question</span>
+                  <input
+                    type="text"
+                    value={question}
+                    onChange={(e) => setQuestion(e.target.value)}
+                    placeholder="What’s on your mind?"
+                    className="mt-2 h-11 w-full rounded-xl border border-line-strong bg-void px-3.5 placeholder:text-faint"
+                  />
+                </label>
 
-            <div className="space-y-4 border-t border-line pt-8 xl:border-l xl:border-t-0 xl:pl-8 xl:pt-0">
-              <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                II. The Staff of Trajectory (Positions 07–10)
-              </p>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-1">
-                {[9, 8, 7, 6].map((idx) => renderCard(idx, true))}
-              </div>
-            </div>
-          </div>
-        ) : spreadId === "house" ? (
-          /* Spatial House layout: 3 on top, 2 centered below */
-          <div className="mx-auto max-w-5xl space-y-12">
-            <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-3">
-              {[0, 1, 2].map((i) => renderCard(i))}
-            </div>
-            <div className="mx-auto grid max-w-3xl grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2">
-              {[3, 4].map((i) => renderCard(i))}
-            </div>
-          </div>
-        ) : spreadId === "mirror" ? (
-          /* 4-card Symmetrical Mirror */
-          <div className="mx-auto grid max-w-5xl grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => renderCard(i))}
-          </div>
-        ) : (
-          <div
-            className={[
-              "grid gap-x-8 gap-y-12",
-              spread.positions.length === 1
-                ? "mx-auto max-w-[300px] grid-cols-1"
-                : "mx-auto max-w-4xl grid-cols-1 sm:grid-cols-3",
-            ].join(" ")}
-          >
-            {theReading.drawn.map((_, i) => renderCard(i))}
-          </div>
-        )}
-      </section>
+                {isOwn ? null : (
+                  <>
+                    <label className="flex cursor-pointer items-center justify-between gap-4">
+                      <span>
+                        <span className="block font-semibold">Upside-down cards</span>
+                        <span className="text-sm text-muted">Some cards land reversed</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        checked={reversed}
+                        onChange={() => {
+                          soundscape.playTick();
+                          setParam("rev", reversed ? null : "1", true);
+                        }}
+                        className="relative h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-bone/30 transition-colors after:absolute after:left-1 after:top-1 after:h-5 after:w-5 after:rounded-full after:bg-panel after:transition-transform checked:bg-bone checked:after:translate-x-5"
+                      />
+                    </label>
 
-      {/* Synthesis Telemetry — gated until all cards are revealed */}
-      <div className="mx-auto mt-16 max-w-5xl space-y-8">
-        <section className="obsidian-panel p-6 sm:p-8" aria-label="Layout synthesis">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
-                Layout Synthesis &amp; Elemental Telemetry
-              </h2>
-            </div>
-            {allRevealed ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {theReading.drawn.length >= 2 ? (
-                  <Link
-                    to={compareHref}
-                    className="border border-line bg-inset px-2.5 py-1 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-line-strong hover:text-bone"
-                  >
-                    Compare spread →
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={copyMarkdown}
-                  className="border border-line bg-inset px-2.5 py-1 font-mono text-[10px] uppercase tracking-archive text-muted transition hover:border-ochre/60 hover:text-bone"
-                >
-                  {copiedMd ? "Markdown copied ✓" : "Copy Markdown"}
-                </button>
-                <button
-                  type="button"
-                  onClick={saveToJournal}
-                  className="border border-ochre/60 bg-blood/25 px-3 py-1 font-mono text-[10px] uppercase tracking-archive text-bone transition hover:border-ochre hover:bg-blood/40"
-                >
-                  {savedFeedback ? "Saved ✓" : "Save to journal"}
-                </button>
+                    <form onSubmit={applySeedPhrase}>
+                      <label htmlFor="seed-phrase" className="font-semibold">
+                        Deal from a word
+                      </label>
+                      <p className="text-sm text-muted">
+                        The same word always deals the same cards
+                      </p>
+                      <div className="mt-2 flex gap-2">
+                        <input
+                          id="seed-phrase"
+                          type="text"
+                          value={seedPhrase}
+                          onChange={(e) => setSeedPhrase(e.target.value)}
+                          placeholder="A name, a date…"
+                          className="h-11 min-w-0 flex-1 rounded-xl border border-line-strong bg-void px-3.5 placeholder:text-faint"
+                        />
+                        <button type="submit" disabled={!seedPhrase.trim()} className="btn">
+                          Deal
+                        </button>
+                      </div>
+                    </form>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundscape.playTick();
+                        setParam("s", String(todaySeed()));
+                        setOptionsOpen(false);
+                      }}
+                      className="font-semibold underline decoration-2 underline-offset-4"
+                    >
+                      Go back to today’s cards
+                    </button>
+                  </>
+                )}
               </div>
             ) : null}
           </div>
+        </div>
+      </div>
 
-          {allRevealed ? (
-            <div className="mt-6 space-y-7 border-t border-line/70 pt-6">
-              {/* Elemental Balance Telemetry Bar */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-faint">
-                    Elemental Balance
-                  </p>
-                  <div className="flex flex-wrap gap-3 font-mono text-[10px]">
-                    {synthesis.elementCounts.map((item) => {
-                      const theme = ELEMENT_THEMES[item.element];
-                      return (
-                        <span
-                          key={item.element}
-                          className={item.count > 0 ? theme.textClass : "text-faint/60"}
-                        >
-                          {theme.sigil} {theme.label} {item.count}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
+      <div
+        role="group"
+        aria-label="Whose cards"
+        className="mx-auto mt-6 flex w-full max-w-[400px] rounded-full border border-bone/30 p-1"
+      >
+        {[false, true].map((own) => (
+          <button
+            key={String(own)}
+            type="button"
+            aria-pressed={isOwn === own}
+            onClick={() => {
+              if (own === isOwn) return;
+              soundscape.playTick();
+              setParam("mine", own ? "" : null);
+            }}
+            className={`min-h-11 flex-1 rounded-full px-3 text-[15px] font-semibold transition-colors ${
+              isOwn === own ? "bg-bone text-panel" : "hover:bg-bone/10"
+            }`}
+          >
+            {own ? "Use my own cards" : "Deal for me"}
+          </button>
+        ))}
+      </div>
 
-                <div className="flex h-2 w-full overflow-hidden border border-line/70 bg-void">
-                  {synthesis.elementCounts.map((item) => {
-                    if (item.count === 0) return null;
-                    const theme = ELEMENT_THEMES[item.element];
-                    return (
-                      <div
-                        key={item.element}
-                        style={{
-                          width: `${(item.ratio * 100).toFixed(1)}%`,
-                          backgroundColor: theme.accent,
-                        }}
-                        title={`${theme.label}: ${item.count}`}
-                        className="h-full transition-all duration-700"
-                      />
-                    );
-                  })}
-                </div>
+      {question.trim() ? (
+        <p className="mt-8 text-center font-display text-2xl sm:text-3xl">{question.trim()}</p>
+      ) : null}
+
+      <div className="mt-8 grid items-center gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-14">
+        <SpreadTable
+          key={dealKey}
+          spreadId={spreadId}
+          drawn={slots}
+          turned={revealedIndices}
+          current={current}
+          onSelect={selectCard}
+        />
+        <div ref={panelRef} className="scroll-mb-6">
+          <ReadingPanel
+            drawn={current != null ? (slots[current] ?? undefined) : undefined}
+            total={totalCards}
+            showArt={spreadId === "celtic"}
+            onNext={nextFaceDown >= 0 ? () => selectCard(nextFaceDown) : undefined}
+            own={
+              isOwn && current !== null
+                ? {
+                    onReversed: (value) => {
+                      const own = ownCards[current];
+                      if (!own) return;
+                      soundscape.playTick();
+                      setOwnCard(current, { ...own, orientation: value ? "reversed" : "upright" });
+                    },
+                    onChange: () => setPicking(current),
+                  }
+                : isOwn
+                  ? { onReversed: () => {}, onChange: () => {} }
+                  : undefined
+            }
+          />
+        </div>
+      </div>
+
+      {allRevealed ? (
+        <section aria-label="All together" className="obsidian-panel mt-14 p-6 sm:p-9">
+          {totalCards > 1 ? (
+            <div className="grid gap-8 md:grid-cols-[1fr_1.1fr] md:items-center">
+              <div>
+                <h2 className="font-display text-3xl sm:text-4xl">All together</h2>
+                <p className="mt-3 text-lg leading-relaxed">
+                  {dominant
+                    ? ELEMENT_WORDS[dominant].about
+                    : "No single theme takes over. Each card has its own say."}
+                  {synthesis.majorCount >= Math.ceil(totalCards / 2)
+                    ? " The big cards lead here, so think big picture."
+                    : ""}
+                </p>
               </div>
+              <ul className="grid grid-cols-4 gap-2 sm:gap-4">
+                {synthesis.elementCounts.map((item) => (
+                  <li key={item.element} className="flex flex-col items-center text-center">
+                    <span
+                      className="flex h-28 w-full items-end overflow-hidden rounded-xl bg-inset"
+                      aria-hidden
+                    >
+                      <span
+                        className="block w-full transition-all duration-700"
+                        style={{
+                          height: `${item.ratio * 100}%`,
+                          backgroundColor: ELEMENT_THEMES[item.element].accent,
+                        }}
+                      />
+                    </span>
+                    <SuitIcon
+                      suit={ELEMENT_SUIT[item.element]}
+                      className="mt-3"
+                      width={28}
+                      height={28}
+                    />
+                    <span className="mt-1 text-sm font-semibold leading-tight">
+                      {ELEMENT_WORDS[item.element].name}
+                    </span>
+                    <span className="text-sm text-muted">{item.count}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
-              {/* Structural Insights */}
-              {synthesis.insights.length > 0 ? (
-                <ul className="space-y-2.5 text-sm leading-relaxed text-bone/90">
+          <label className={`block ${totalCards > 1 ? "mt-9" : ""}`}>
+            <span className="font-semibold">Your notes</span>
+            <textarea
+              rows={2}
+              value={reflectionNotes}
+              onChange={(e) => setReflectionNotes(e.target.value)}
+              placeholder="What stands out to you?"
+              className="mt-2 block w-full rounded-xl border border-line-strong bg-void p-3.5 placeholder:text-faint"
+            />
+          </label>
+
+          <div className="mt-4 flex flex-wrap gap-2.5">
+            <button type="button" onClick={saveToJournal} className="btn btn-ink">
+              {savedFeedback ? "Saved" : "Save reading"}
+            </button>
+            <button type="button" onClick={copyPermalink} className="btn">
+              {copied ? "Link copied" : "Copy link"}
+            </button>
+            <button type="button" onClick={copyMarkdown} className="btn">
+              {copiedMd ? "Text copied" : "Copy as text"}
+            </button>
+            {totalCards > 1 ? (
+              <Link to={compareHref} className="btn">
+                Compare cards
+              </Link>
+            ) : null}
+          </div>
+
+          {synthesis.insights.length ||
+          synthesis.adjacentDignities.length ||
+          synthesis.relationshipChains.length ? (
+            <details className="group mt-8 border-t border-line pt-5">
+              <summary className="cursor-pointer text-lg font-semibold">For deeper study</summary>
+              <div className="mt-5 grid gap-8 leading-relaxed text-muted md:grid-cols-2">
+                <ul className="space-y-3">
                   {synthesis.insights.map((line) => (
-                    <li key={line} className="flex gap-2.5">
-                      <span className="mt-0.5 text-ochre" aria-hidden>
-                        ✦
-                      </span>
-                      <span>{line}</span>
+                    <li key={line}>{line}</li>
+                  ))}
+                  {synthesis.numberEchoes.map((echo) => (
+                    <li key={echo.number}>
+                      <strong className="font-semibold text-bone">{echo.rankLabel}</strong>{" "}
+                      {echo.cards.map((c) => c.name).join(", ")}
+                    </li>
+                  ))}
+                  {synthesis.sharedKeywords.length ? (
+                    <li>
+                      <strong className="font-semibold text-bone">Recurring words</strong>{" "}
+                      {synthesis.sharedKeywords.slice(0, 8).join(", ")}
+                    </li>
+                  ) : null}
+                </ul>
+                <ul className="space-y-3">
+                  {synthesis.adjacentDignities.map((pair) => (
+                    <li key={`${pair.leftIndex}-${pair.rightIndex}`}>
+                      <strong className="font-semibold text-bone">
+                        {pair.left.card.name} and {pair.right.card.name}: {pair.dignity.label}.
+                      </strong>{" "}
+                      {pair.dignity.summary}
+                    </li>
+                  ))}
+                  {synthesis.relationshipChains.map((c) => (
+                    <li key={`${c.from.slug}-${c.to.slug}-${c.kind}`}>
+                      {c.from.name} ({c.kind}) {c.to.name}
                     </li>
                   ))}
                 </ul>
-              ) : null}
-
-              {/* Adjacent Golden Dawn Elemental Dignities */}
-              {synthesis.adjacentDignities.length > 0 ? (
-                <div className="space-y-3 border-t border-line/60 pt-5">
-                  <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                    Neighboring Elemental Dignities
-                  </p>
-                  <div className="grid gap-3 md:grid-cols-2">
-                    {synthesis.adjacentDignities.map((pair) => {
-                      const badgeClass =
-                        pair.dignity.relation === "friendly" ||
-                        pair.dignity.relation === "reinforced"
-                          ? "border-ochre/50 bg-ochre/10 text-ochre"
-                          : pair.dignity.relation === "weakening"
-                            ? "border-blood/70 bg-blood/20 text-bone"
-                            : "border-line bg-void text-muted";
-                      return (
-                        <div
-                          key={`${pair.leftIndex}-${pair.rightIndex}`}
-                          className="border border-line/70 bg-void/60 p-3.5"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="font-mono text-[11px] text-bone">
-                              {pair.left.card.name} <span className="text-faint">↔</span>{" "}
-                              {pair.right.card.name}
-                            </p>
-                            <span
-                              className={`border px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider ${badgeClass}`}
-                            >
-                              {pair.dignity.label}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 font-body text-xs leading-relaxed text-muted">
-                            {pair.dignity.summary}
-                          </p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Recorded Relationship Chains, Number Echoes, Shared Keywords */}
-              <div className="grid gap-5 border-t border-line/60 pt-5 md:grid-cols-2">
-                <div className="space-y-2">
-                  <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                    Recorded Card Relationships
-                  </p>
-                  {synthesis.relationshipChains.length > 0 ? (
-                    <ul className="space-y-1.5 text-sm">
-                      {synthesis.relationshipChains.map((c) => (
-                        <li
-                          key={`${c.from.slug}-${c.to.slug}-${c.kind}`}
-                          className="text-bone/90"
-                        >
-                          {c.from.name} <span className="text-faint">— {c.kind} —</span>{" "}
-                          {c.to.name}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted">
-                      No direct dataset relatives in this deal — read primarily by position and
-                      elemental dignity.
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-3">
-                  {synthesis.numberEchoes.length > 0 ? (
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                        Numerological Echoes
-                      </p>
-                      <ul className="mt-1.5 space-y-1 text-sm text-bone/90">
-                        {synthesis.numberEchoes.map((echo) => (
-                          <li key={echo.number}>
-                            <span className="text-ochre">{echo.rankLabel}:</span>{" "}
-                            {echo.cards.map((c) => c.name).join(" · ")}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : null}
-
-                  {synthesis.sharedKeywords.length > 0 ? (
-                    <div>
-                      <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-                        Recurring Keywords
-                      </p>
-                      <p className="mt-1 font-mono text-xs text-bone/90">
-                        {synthesis.sharedKeywords.slice(0, 8).join(" · ")}
-                      </p>
-                    </div>
-                  ) : null}
-                </div>
               </div>
-
-              {/* Reflection notes before saving to journal */}
-              <div className="border-t border-line/60 pt-5">
-                <label className="block space-y-2">
-                  <span className="font-mono text-[10px] uppercase tracking-label text-faint">
-                    Personal Reflection Note (saved locally with journal &amp; Markdown export)
-                  </span>
-                  <textarea
-                    rows={2}
-                    value={reflectionNotes}
-                    onChange={(e) => setReflectionNotes(e.target.value)}
-                    placeholder="Record your intuitive synthesis or observations before saving…"
-                    className="w-full border border-line bg-void/70 p-3 font-body text-sm text-bone outline-none placeholder:text-faint/70 focus:border-ochre/65"
-                  />
-                </label>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-line/70 pt-4">
-              <p className="text-sm text-muted">
-                Reveal all {totalCards} {totalCards === 1 ? "card" : "cards"} to unlock the
-                Elemental Dignity telemetry and layout synthesis without spoilers.
-              </p>
-              <button
-                type="button"
-                onClick={toggleRevealAll}
-                className="border border-line bg-inset px-3 py-1.5 font-mono text-[10px] uppercase tracking-archive text-bone transition hover:border-ochre/60"
-              >
-                Reveal all
-              </button>
-            </div>
-          )}
+            </details>
+          ) : null}
         </section>
+      ) : null}
 
-        {/* Permalink */}
-        <section className="obsidian-panel p-5 sm:p-6" aria-label="Deal permalink">
-          <p className="font-mono text-[10px] uppercase tracking-label text-faint">
-            Reproducible Deal Address
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <code className="min-w-0 flex-1 break-all border border-line/60 bg-void px-3 py-2 font-mono text-[11px] text-muted">
-              {permalink}
-            </code>
-            <button
-              type="button"
-              onClick={copyPermalink}
-              className="border border-line bg-inset px-3 py-2 font-mono text-[10px] uppercase tracking-archive text-bone transition hover:border-ochre/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-line-strong"
-            >
-              {copied ? "Copied ✓" : "Copy link"}
+      {journal.length > 0 ? (
+        <section aria-label="Saved readings" className="mt-14">
+          <div className="flex items-center justify-between gap-4">
+            <h2 className="font-display text-3xl">Saved readings</h2>
+            <button type="button" onClick={exportJournalJson} className="btn">
+              Export
             </button>
           </div>
-          <p className="mt-2.5 text-xs text-faint">
-            Same address, same cards. Every deal is deterministic from its seed.
-          </p>
-        </section>
-
-        {/* Saved Journal */}
-        {journal.length > 0 ? (
-          <section className="obsidian-panel p-5 sm:p-6" aria-label="Saved readings">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-baseline gap-3">
-                <h2 className="font-mono text-[10px] uppercase tracking-label text-ochre/90">
-                  Saved Reading Journal
-                </h2>
-                <span className="font-mono text-[10px] tabular-nums text-faint">
-                  {journal.length} stored locally
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={exportJournalJson}
-                className="border border-line bg-void px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-muted transition hover:border-ochre/60 hover:text-bone"
-              >
-                Export JSON
-              </button>
-            </div>
-
-            <ul className="mt-4 divide-y divide-line/60 border-t border-line/60">
-              {journal.map((entry) => (
-                <li
-                  key={entry.id}
-                  className="flex flex-wrap items-start justify-between gap-3 py-4"
-                >
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-baseline gap-2">
-                      <Link
-                        to={`/reading?${readingQuery(entry.seed, entry.spreadId, entry.reversed)}`}
-                        className="font-display text-base text-bone underline decoration-line underline-offset-4 hover:text-bone-50"
-                      >
-                        {entry.spreadName}
-                      </Link>
-                      <span className="font-mono text-[10px] text-faint">
-                        {entry.savedAt} · #{entry.seed}
-                      </span>
-                    </div>
-                    {entry.question ? (
-                      <p className="font-body text-sm italic text-bone/85">
-                        &ldquo;{entry.question}&rdquo;
-                      </p>
-                    ) : null}
-                    <p className="font-mono text-[11px] text-muted">{entry.cards.join(" · ")}</p>
-                    {entry.notes ? (
-                      <p className="border-l-2 border-ochre/40 pl-3 font-body text-xs text-muted">
-                        {entry.notes}
-                      </p>
-                    ) : null}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => deleteJournalEntry(entry.id)}
-                    aria-label={`Remove saved ${entry.spreadName} reading`}
-                    className="border border-line px-2 py-1 font-mono text-[10px] text-faint transition hover:border-line-strong hover:text-bone"
+          <ul className="mt-5 grid gap-4 md:grid-cols-2">
+            {journal.map((entry) => (
+              <li key={entry.id} className="obsidian-panel flex items-start gap-4 p-5">
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={`/reading?${
+                      entry.mine !== undefined
+                        ? ownCardsQuery(entry.spreadId, entry.mine)
+                        : readingQuery(entry.seed, entry.spreadId, entry.reversed)
+                    }`}
+                    className="font-display text-xl underline decoration-1 underline-offset-4"
                   >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-      </div>
+                    {entry.question || entry.spreadName}
+                  </Link>
+                  <p className="mt-1 text-sm text-muted">{entry.savedAt}</p>
+                  <p className="mt-2 text-[15px] leading-snug">{entry.cards.join(", ")}</p>
+                  {entry.notes ? (
+                    <p className="mt-2 text-[15px] text-muted">{entry.notes}</p>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => deleteJournalEntry(entry.id)}
+                  aria-label={`Remove saved reading from ${entry.savedAt}`}
+                  className="icon-btn -mr-2 -mt-2"
+                >
+                  <CloseIcon width={20} height={20} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {picking !== null ? (
+        <CardPicker
+          label={spread.positions[picking]?.label ?? ""}
+          used={slots.flatMap((d, i) => (d && i !== picking ? [d.card.slug] : []))}
+          onPick={pickCard}
+          onClose={() => setPicking(null)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePrefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import type { TarotOrientation } from "../lib/tarot";
+import { TurnIcon, ZoomIcon } from "./Icons";
+import type { CardSymbol } from "./SymbolCrop";
 import { TarotCardImage } from "./TarotCardImage";
 
-const MAX_TILT_DEG = 16;
+const MAX_TILT_DEG = 9;
 const DRAG_THRESHOLD_PX = 14;
 const LOUPE_ZOOM = 2.4;
 
@@ -12,12 +14,13 @@ type CardStageProps = {
   highResSrc?: string;
   alt: string;
   orientation: TarotOrientation;
-  metaLine: string;
   className?: string;
   loupeEnabled?: boolean;
   onToggleLoupe?: () => void;
   /** Short tap / click without drag toggles upright ↔ reversed (detail page). */
   onOrientationCycle?: () => void;
+  /** Dims the card except for one detail. */
+  spotlight?: CardSymbol | null;
 };
 
 export function CardStage({
@@ -25,11 +28,11 @@ export function CardStage({
   highResSrc,
   alt,
   orientation,
-  metaLine,
   className,
   loupeEnabled = false,
   onToggleLoupe,
   onOrientationCycle,
+  spotlight,
 }: CardStageProps) {
   const reduced = usePrefersReducedMotion();
   const [finePointer, setFinePointer] = useState(false);
@@ -192,27 +195,23 @@ export function CardStage({
     }
   };
 
+  // Keep the last detail in place while the spotlight fades out.
+  const lastSpot = useRef<CardSymbol | null>(null);
+  if (spotlight) lastSpot.current = spotlight;
+  const shown = spotlight ?? lastSpot.current;
+
   const interactive = Boolean(onOrientationCycle);
-  const loupeImgSrc = highResSrc || src;
+  const loupeImgSrc = src;
   const loupeBgX = orientation === "reversed" ? 100 - loupePos.x : loupePos.x;
   const loupeBgY = orientation === "reversed" ? 100 - loupePos.y : loupePos.y;
 
   return (
     <figure
       className={[
-        "card-stage-root relative flex w-full max-w-[min(520px,92vw)] flex-col items-center",
+        "card-stage-root relative flex w-[min(76vw,calc((100dvh-190px)*0.585),500px)] min-w-[230px] flex-col items-center",
         className ?? "",
       ].join(" ")}
     >
-      <div
-        className="pointer-events-none absolute -inset-x-[22%] -inset-y-[24%] opacity-90"
-        aria-hidden
-        style={{
-          background:
-            "radial-gradient(ellipse 58% 52% at 50% 42%, var(--aura-primary) 0%, var(--aura-secondary) 38%, transparent 72%)",
-        }}
-      />
-
       <div className="relative w-full">
         <div
           ref={stageRef}
@@ -221,10 +220,10 @@ export function CardStage({
           aria-label={
             interactive
               ? loupeEnabled
-                ? `${alt}. Archival loupe active — move pointer to inspect 1920s scan details.`
+                ? `${alt}. Zoomed in. Move across the card to look closer.`
                 : coarsePointer
-                  ? `${alt}. Drag on the card to tilt. Use the Upright or Reversed controls to change orientation.`
-                  : `${alt}. Move the pointer to tilt the card. Click to reverse orientation.`
+                  ? alt
+                  : `${alt}. Turn upside down`
               : undefined
           }
           onKeyDown={
@@ -238,8 +237,8 @@ export function CardStage({
               : undefined
           }
           className={[
-            "relative mx-auto aspect-[2/3] w-full touch-manipulation outline-none focus-visible:ring-1 focus-visible:ring-ochre focus-visible:ring-offset-4 focus-visible:ring-offset-void",
-            loupeEnabled ? "cursor-crosshair" : tiltAllowed ? "cursor-grab active:cursor-grabbing" : "",
+            "relative mx-auto aspect-card w-full rounded-[5%/2.925%]",
+            loupeEnabled ? "cursor-crosshair touch-none" : tiltAllowed ? "cursor-pointer touch-manipulation" : "",
             interactive ? "select-none" : "",
           ].join(" ")}
           style={{ perspective: tiltAllowed ? "1100px" : undefined }}
@@ -259,46 +258,39 @@ export function CardStage({
             className="relative h-full w-full [transform-style:preserve-3d] will-change-transform"
           >
             <div
-              className="card-stage-rim absolute inset-0 rounded-[15px] border border-line-strong bg-[#08080a] motion-safe:transition-[transform] motion-safe:duration-500 motion-safe:[transition-timing-function:cubic-bezier(0.22,1,0.36,1)]"
-              style={{
-                transform: `${faceRotation} translateZ(12px)`,
-                boxShadow: `
-                  0 50px 100px -20px rgba(0,0,0,0.96),
-                  0 28px 56px -24px rgba(0,0,0,0.88),
-                  0 0 0 1px rgba(233,228,219,0.08),
-                  0 0 85px -26px rgba(191,164,113,0.28),
-                  inset 0 1px 0 rgba(233,228,219,0.12),
-                  inset 0 -1px 0 rgba(0,0,0,0.55)
-                `,
-              }}
+              className="card-face absolute inset-0 overflow-hidden transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              style={{ transform: faceRotation }}
             >
-              <div className="absolute inset-[4px] overflow-hidden rounded-[10px] bg-void ring-1 ring-white/[0.06]">
-                <div
-                  ref={sheenRef}
-                  className="pointer-events-none absolute inset-0 z-20 mix-blend-soft-light"
-                  style={{
-                    background:
-                      "radial-gradient(circle at 50% 42%, rgba(247,238,215,0.22) 0%, transparent 48%)",
-                    opacity: tiltAllowed ? 0.95 : 0.3,
-                  }}
-                />
-                <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-br from-white/[0.08] via-transparent to-transparent" />
-                <TarotCardImage
-                  src={src}
-                  highResSrc={highResSrc}
-                  alt={interactive ? "" : alt}
-                  className="relative z-[1] h-full w-full object-contain object-center contrast-[1.04]"
-                  loading="eager"
-                />
-              </div>
+              <TarotCardImage
+                src={src}
+                highResSrc={highResSrc}
+                alt={interactive ? "" : alt}
+                className="h-full w-full object-cover"
+                loading="eager"
+              />
+              <span
+                aria-hidden
+                className="absolute aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-panel transition-opacity duration-300"
+                style={{
+                  left: `${shown?.x ?? 50}%`,
+                  top: `${shown?.y ?? 50}%`,
+                  width: `${shown?.size ?? 40}%`,
+                  boxShadow: "0 0 0 200vmax rgb(23 24 28 / 0.62)",
+                  opacity: spotlight ? 1 : 0,
+                }}
+              />
+              <div
+                ref={sheenRef}
+                className="pointer-events-none absolute inset-0 mix-blend-soft-light"
+              />
             </div>
           </div>
 
-          {/* 2.4x Archival Inspection Loupe Overlay */}
+          {/* Magnifier */}
           {loupeEnabled && loupePos.visible ? (
             <div
               aria-hidden
-              className="pointer-events-none absolute z-30 h-44 w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-2 border-ochre/85 bg-void shadow-[0_24px_60px_rgba(0,0,0,0.95),inset_0_0_24px_rgba(0,0,0,0.55)]"
+              className="pointer-events-none absolute z-30 h-44 w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-4 border-panel bg-void shadow-[0_18px_40px_-10px_rgb(40_28_10/0.6)]"
               style={{
                 left: `${loupePos.x}%`,
                 top: `${loupePos.y}%`,
@@ -314,47 +306,28 @@ export function CardStage({
                   transform: orientation === "reversed" ? "rotate(180deg)" : undefined,
                 }}
               />
-              <div className="absolute inset-0 rounded-full ring-1 ring-inset ring-white/15" />
             </div>
           ) : null}
         </div>
       </div>
 
-      {/* Stage toolbar + caption */}
-      <figcaption className="mt-6 flex flex-col items-center gap-3 px-2 text-center">
-        <span className="block font-mono text-[10px] leading-relaxed tracking-wide text-faint">
-          {metaLine}
-        </span>
-
+      <figcaption className="mt-4 flex justify-center gap-2">
+        {onOrientationCycle ? (
+          <button type="button" onClick={onOrientationCycle} className="icon-btn" aria-label="Turn the card upside down" title="Turn upside down">
+            <TurnIcon />
+          </button>
+        ) : null}
         {onToggleLoupe ? (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              aria-pressed={loupeEnabled}
-              onClick={onToggleLoupe}
-              className={[
-                "border px-3 py-1 font-mono text-[10px] uppercase tracking-wider transition",
-                loupeEnabled
-                  ? "border-ochre bg-inset text-ochre"
-                  : "border-line bg-panel/80 text-muted hover:border-line-strong hover:text-bone",
-              ].join(" ")}
-            >
-              {loupeEnabled ? "◉ Loupe 2.4× Active (Z)" : "◎ Archival Loupe (Z)"}
-            </button>
-          </div>
-        ) : null}
-
-        {interactive && !reduced && !coarsePointer ? (
-          <span className="block font-mono text-[9px] uppercase tracking-label text-faint/80">
-            {loupeEnabled
-              ? "Hover scan to inspect 1920s ink detail · Z to exit"
-              : "Move to tilt · click or R to reverse · ←/→ browse"}
-          </span>
-        ) : null}
-        {interactive && !reduced && coarsePointer ? (
-          <span className="block font-mono text-[9px] uppercase tracking-label text-faint/80">
-            Drag to tilt · use Upright / Reversed for orientation
-          </span>
+          <button
+            type="button"
+            aria-pressed={loupeEnabled}
+            onClick={onToggleLoupe}
+            aria-label="Zoom in on the card"
+            title="Zoom in"
+            className={`icon-btn ${loupeEnabled ? "bg-bone text-panel hover:bg-bone" : ""}`}
+          >
+            <ZoomIcon />
+          </button>
         ) : null}
       </figcaption>
     </figure>

@@ -3,55 +3,32 @@ export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      aspectRatio: {
+        /** Shared ratio of every trimmed scan. See scripts/generate-card-thumbnails.mjs */
+        card: "0.585",
+      },
       colors: {
-        void: "#050507",
-        panel: "#0c0c10",
-        inset: "#14141a",
-        bone: {
-          DEFAULT: "#e9e4db",
-          50: "#f7f3eb",
-          100: "#e9e4db",
-          200: "#cfc8ba",
-        },
-        muted: "#989289",
-        faint: "#6c665e",
-        line: "rgba(233, 228, 219, 0.12)",
-        "line-strong": "rgba(233, 228, 219, 0.26)",
-        blood: "#842626",
-        ochre: "#bfa471",
-        mist: "#6a5c7e",
-        ember: "#c7683e",
-        abyss: "#4a7694",
-        gale: "#9ba8b8",
-        moss: "#6c8c68",
-        charcoal: {
-          950: "#050507",
-          900: "#0c0c10",
-          800: "#14141a",
-          700: "#1e1e26",
-          600: "#2a2a34",
-        },
-        smoke: {
-          50: "#f4f2ed",
-          100: "#d1ccc5",
-          200: "#aaa49d",
-          300: "#7e7973",
-          400: "#595550",
-        },
+        /* Names date from the dark theme; values are the Magpie palette. */
+        void: "#f7f0e1", // paper
+        panel: "#fffaf0", // raised paper
+        inset: "#eee4cf", // pressed paper
+        bone: { DEFAULT: "#17181c", 50: "#000000", 100: "#17181c", 200: "#33343a" }, // ink
+        muted: "#4f4c45",
+        faint: "#524e46",
+        line: "rgba(23, 24, 28, 0.15)",
+        "line-strong": "rgba(23, 24, 28, 0.34)",
+        ochre: "#1b5877", // deck blue, dark enough for text
+        blood: "#96291a",
+        gold: "#e8b93c",
+        sky: "#5b9dbf",
+        ember: "#a23a1c",
+        abyss: "#1f5f84",
+        gale: "#4a586e",
+        moss: "#3f6630",
       },
       fontFamily: {
-        /** All-caps wordmark — sharp editorial serif */
-        wordmark: ["Cinzel", "Georgia", "serif"],
-        /** Soft, variable-heritage serif — titles, card names */
-        display: ["Fraunces", "Georgia", "serif"],
-        /** Transcript / longform — newsprint séance */
-        body: ["Newsreader", "Georgia", "serif"],
-        /** Sigils, coordinates, UI chrome */
-        mono: ["JetBrains Mono", "ui-monospace", "monospace"],
-      },
-      letterSpacing: {
-        archive: "0.2em",
-        label: "0.24em",
+        display: ["Gloock", "Georgia", "serif"],
+        body: ["Hanken Grotesk Variable", "system-ui", "sans-serif"],
       },
       transitionDuration: {
         reveal: "600ms",
