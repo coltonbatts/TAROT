@@ -8,23 +8,22 @@ export default {
         card: "0.585",
       },
       colors: {
-        /* Names date from the dark theme; values are the Magpie palette. */
-        void: "#f7f0e1", // paper
-        panel: "#fffaf0", // raised paper
-        inset: "#eee4cf", // pressed paper
-        bone: { DEFAULT: "#17181c", 50: "#000000", 100: "#17181c", 200: "#33343a" }, // ink
-        muted: "#4f4c45",
-        faint: "#524e46",
-        line: "rgba(23, 24, 28, 0.15)",
-        "line-strong": "rgba(23, 24, 28, 0.34)",
-        ochre: "#1b5877", // deck blue, dark enough for text
-        blood: "#96291a",
-        gold: "#e8b93c",
-        sky: "#5b9dbf",
-        ember: "#a23a1c",
-        abyss: "#1f5f84",
-        gale: "#4a586e",
-        moss: "#3f6630",
+        /* White page, black type, and one accent used sparingly. */
+        accent: "#8a1230", // garnet: the only color in the design
+        void: "#ffffff", // the page
+        panel: "#ffffff", // raised
+        inset: "#f4f3f5", // quiet gray
+        bone: { DEFAULT: "#121114", 50: "#000000", 100: "#121114", 200: "#35333a" }, // ink
+        muted: "#55525c",
+        faint: "#67636f",
+        line: "rgba(18, 17, 20, 0.13)",
+        "line-strong": "rgba(18, 17, 20, 0.32)",
+        ochre: "#8a1230",
+        blood: "#121114",
+        ember: "#55525c",
+        abyss: "#55525c",
+        gale: "#55525c",
+        moss: "#55525c",
       },
       fontFamily: {
         display: ["Gloock", "Georgia", "serif"],

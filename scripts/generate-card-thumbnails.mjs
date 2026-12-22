@@ -2,7 +2,6 @@
  * Writes the web derivatives for every scan in public/card-images/:
  *  - thumbs/{slug}.webp   (360px wide)
  *  - detail/{slug}.webp   (960px wide)
- *  - src/data/card-palette.json   (page wash + accent sampled from each scan)
  *
  * Each scan is cropped to an even paper margin around its printed black frame, which removes
  * the scanner bed, then given real rounded corners (alpha). Every output shares one ratio, so
@@ -16,7 +15,6 @@ import sharp from "sharp";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CARD_DIR = path.join(ROOT, "public", "card-images");
-const PALETTE_FILE = path.join(ROOT, "src", "data", "card-palette.json");
 
 /** Shared output ratio: width / height. Keep in sync with `aspectRatio.card` in Tailwind. */
 const RATIO = 0.585;
@@ -88,83 +86,6 @@ async function cropBox(file, slug) {
   };
 }
 
-/* --- color ------------------------------------------------------------------------- */
-
-const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const toSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
-
-function rgbToOklch(r, g, b) {
-  const [R, G, B] = [r, g, b].map((v) => toLinear(v / 255));
-  const l = Math.cbrt(0.4122214708 * R + 0.5363325363 * G + 0.0514459929 * B);
-  const m = Math.cbrt(0.2119034982 * R + 0.6806995451 * G + 0.1073969566 * B);
-  const s = Math.cbrt(0.0883024619 * R + 0.2817188376 * G + 0.6299787005 * B);
-  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-  const Bb = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-  return {
-    L: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
-    C: Math.hypot(A, Bb),
-    h: (Math.atan2(Bb, A) * 180) / Math.PI,
-  };
-}
-
-function oklchToHex(L, C, h) {
-  const a = C * Math.cos((h * Math.PI) / 180);
-  const b = C * Math.sin((h * Math.PI) / 180);
-  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
-  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
-  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  const rgb = [
-    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
-    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
-    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
-  ];
-  return `#${rgb
-    .map((v) => Math.round(Math.min(1, Math.max(0, toSrgb(v))) * 255))
-    .map((v) => v.toString(16).padStart(2, "0"))
-    .join("")}`;
-}
-
-/**
- * The page color behind a card, taken from the colors that fill it, the sky most of all.
- * Red fills robes and roofs rather than skies, and turns pink this light, so it only wins
- * when little else is there.
- */
-async function paletteFor(input) {
-  const { data, info } = await sharp(input)
-    .removeAlpha()
-    .extract({ left: 60, top: 70, width: 840, height: 1230 })
-    .resize(84, 123, { kernel: "cubic" })
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const families = {
-    red: { from: -40, to: 58, pull: 0.3, chroma: [0.045, 0.05], w: 0, x: 0, y: 0, C: 0 },
-    yellow: { from: 58, to: 112, pull: 1, chroma: [0.06, 0.1], w: 0, x: 0, y: 0, C: 0 },
-    // The deck's sky is a pale mint, so it needs the extra pull and a floor on its chroma.
-    cool: { from: 112, to: 320, pull: 1.6, chroma: [0.05, 0.075], w: 0, x: 0, y: 0, C: 0 },
-  };
-  for (let i = 0; i < info.width * info.height; i++) {
-    const c = rgbToOklch(data[i * 3], data[i * 3 + 1], data[i * 3 + 2]);
-    // Skip black ink and bare paper.
-    if (c.L < 0.45 || c.C < 0.02 || (c.L > 0.8 && c.C < 0.06 && c.h > 20 && c.h < 100)) continue;
-    const hue = c.h < -40 ? c.h + 360 : c.h;
-    const family = Object.values(families).find((f) => hue >= f.from && hue < f.to);
-    if (!family) continue;
-    const w = family.pull * (Math.floor(i / info.width) < info.height * 0.45 ? 2 : 1);
-    family.w += w;
-    family.x += w * Math.cos((hue * Math.PI) / 180);
-    family.y += w * Math.sin((hue * Math.PI) / 180);
-    family.C += w * c.C;
-  }
-  const best = Object.values(families).reduce((a, b) => (b.w > a.w ? b : a));
-  const hue = (Math.atan2(best.y, best.x) * 180) / Math.PI;
-  const chroma = best.C / best.w;
-  const [min, max] = best.chroma;
-  return {
-    wash: oklchToHex(0.87, Math.min(max, Math.max(min, chroma)), hue),
-    accent: oklchToHex(0.42, Math.min(0.11, Math.max(0.06, chroma)), hue),
-  };
-}
-
 async function main() {
   const entries = await fs.readdir(CARD_DIR, { withFileTypes: true });
   const jpgs = entries.filter((e) => e.isFile() && e.name.toLowerCase().endsWith(".jpg"));
@@ -174,7 +95,6 @@ async function main() {
   }
   for (const { dir } of SIZES) await fs.mkdir(path.join(CARD_DIR, dir), { recursive: true });
 
-  const palette = {};
   const queue = [...jpgs];
   const processCard = async (e) => {
     const slug = e.name.replace(/\.jpg$/i, "");
@@ -212,7 +132,6 @@ async function main() {
         .composite([{ input: mask, blend: "dest-in" }])
         .webp({ quality, effort: 5 })
         .toFile(path.join(CARD_DIR, dir, `${slug}.webp`));
-      if (dir === "detail" && slug !== "back") palette[slug] = await paletteFor(flat);
     }
   };
   // Four at a time: quick, without saturating the machine (sharp is itself threaded).
@@ -222,9 +141,7 @@ async function main() {
     }),
   );
 
-  const sorted = Object.fromEntries(Object.entries(palette).sort(([a], [b]) => (a < b ? -1 : 1)));
-  await fs.writeFile(PALETTE_FILE, `${JSON.stringify(sorted, null, 2)}\n`);
-  console.log(`Wrote ${jpgs.length} cards and ${path.relative(ROOT, PALETTE_FILE)}`);
+  console.log(`Wrote ${jpgs.length} cards`);
 }
 
 main().catch((err) => {

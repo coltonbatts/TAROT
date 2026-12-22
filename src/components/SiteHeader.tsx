@@ -57,7 +57,7 @@ export function SiteHeader({ onOpenPalette }: { onOpenPalette: () => void }) {
                   onMouseEnter={item.prefetch}
                   onFocus={item.prefetch}
                   aria-current={active ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center px-3 text-base font-semibold underline-offset-[7px] decoration-[2.5px] sm:px-4 ${
+                  className={`inline-flex min-h-11 items-center px-3 text-base font-semibold underline-offset-[8px] decoration-accent decoration-2 sm:px-4 ${
                     active ? "underline" : "hover:underline"
                   }`}
                 >

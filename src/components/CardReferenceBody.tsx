@@ -86,6 +86,10 @@ type CardReferenceBodyProps = {
   orientation?: TarotOrientation;
   loupeEnabled?: boolean;
   onToggleLoupe?: () => void;
+  /** Shown above the card, on its color. */
+  browse?: ReactNode;
+  /** Shown after the card's details. */
+  children?: ReactNode;
 };
 
 export function CardReferenceBody({
@@ -95,6 +99,8 @@ export function CardReferenceBody({
   orientation: orientationProp,
   loupeEnabled = false,
   onToggleLoupe,
+  browse,
+  children,
 }: CardReferenceBodyProps) {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -190,8 +196,11 @@ export function CardReferenceBody({
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] lg:gap-20">
-      <aside ref={stageRef} className="flex scroll-mt-4 flex-col items-center lg:sticky lg:top-6">
+    <div className="grid grid-cols-1 lg:min-h-[calc(100dvh-72px)] lg:grid-cols-2">
+      <aside ref={stageRef}>
+        <div className="flex flex-col items-center gap-5 px-4 pb-8 pt-3 sm:px-8 lg:sticky lg:top-0 lg:min-h-[calc(100dvh-72px)]">
+        {browse}
+        <div className="flex w-full flex-1 items-center justify-center">
         <CardStage
           src={tarotCardDetailPath(card.imagePath)}
           highResSrc={card.imagePath}
@@ -202,10 +211,12 @@ export function CardReferenceBody({
           onOrientationCycle={syncOrientationInUrl ? cycleOrientation : undefined}
           spotlight={spotlight}
         />
+        </div>
+        </div>
       </aside>
 
-      <div className="min-w-0">
-        <h1 className="font-display text-[clamp(2.75rem,6.5vw,5.25rem)] leading-[0.98]">{card.name}</h1>
+      <div className="min-w-0 px-5 pb-20 pt-9 sm:px-10 lg:px-16 lg:pt-16 xl:px-24">
+        <h1 className="font-display text-[clamp(2.75rem,4.8vw,4.75rem)] leading-none tracking-[-0.02em]">{card.name}</h1>
 
         {syncOrientationInUrl ? (
           <div className="mt-6">
@@ -544,6 +555,7 @@ export function CardReferenceBody({
                 </StudyDisclosure>
               ) : null}
         </div>
+        {children}
       </div>
     </div>
   );

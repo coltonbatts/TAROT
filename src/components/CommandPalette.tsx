@@ -139,7 +139,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-bone/50 px-4 pt-[10vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 px-4 pt-[10vh]"
       role="dialog"
       aria-modal="true"
       aria-label="Search"
@@ -229,7 +229,7 @@ export function ShortcutsModal({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-bone/50 px-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4"
       role="dialog"
       aria-modal="true"
       aria-label="Keyboard shortcuts"

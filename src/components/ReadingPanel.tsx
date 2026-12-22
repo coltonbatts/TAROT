@@ -24,7 +24,7 @@ export function ReadingPanel({ drawn, total, onNext, showArt, own }: ReadingPane
     return (
       <div className="flex flex-col items-center gap-5 text-center lg:items-start lg:text-left">
         <img src="/art/magpie.webp" alt="" className="w-40 lg:w-64" />
-        <p className="font-display text-2xl leading-snug sm:text-3xl">
+        <p className="font-display text-[clamp(1.75rem,2.6vw,2.5rem)] leading-[1.1] tracking-[-0.01em]">
           {own
             ? total === 1
               ? "Draw from your own deck, then add your card."
@@ -47,7 +47,7 @@ export function ReadingPanel({ drawn, total, onNext, showArt, own }: ReadingPane
       ) : null}
       <p className="text-lg font-semibold">{drawn.label}</p>
       <p className="text-muted">{drawn.question}</p>
-      <h2 className="mt-5 font-display text-[clamp(2.25rem,4vw,3.25rem)] leading-[1.02]">
+      <h2 className="mt-5 font-display text-[clamp(2.5rem,3.8vw,3.75rem)] leading-none tracking-[-0.02em]">
         {drawn.card.name}
       </h2>
       {own ? (
@@ -65,7 +65,7 @@ export function ReadingPanel({ drawn, total, onNext, showArt, own }: ReadingPane
           </button>
         </div>
       ) : null}
-      {reversed && !own ? <p className="mt-1.5 font-semibold text-blood">Reversed</p> : null}
+      {reversed && !own ? <p className="mt-1.5 font-semibold text-accent">Reversed</p> : null}
       <div className="mt-5">
         <CardMeaning card={drawn.card} orientation={drawn.orientation} />
       </div>

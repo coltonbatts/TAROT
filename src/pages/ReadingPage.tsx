@@ -38,7 +38,6 @@ import {
   savedToday,
   type SavedReading,
 } from "../lib/ui/journal";
-import { useWash } from "../lib/ui/useWash";
 
 /** What a table full of one element is about, in plain words. */
 const ELEMENT_SUIT: Record<CanonicalElement, TarotSuit> = {
@@ -171,8 +170,6 @@ export function ReadingPage() {
 
   const totalCards = spread.positions.length;
   const allRevealed = revealedIndices.length === totalCards && totalCards > 0;
-
-  useWash(current != null ? slots[current]?.card.slug : null);
 
   const setParam = useCallback(
     (key: string, value: string | null, replace = false) => {
@@ -359,7 +356,8 @@ export function ReadingPage() {
   const dominant = synthesis.dominantElement;
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-2 sm:px-8">
+    <div className="flex-1 pb-24">
+      <div className="mx-auto w-full max-w-[1400px] px-4 pt-2 sm:px-8">
       <h1 className="sr-only">Reading: {spread.name}</h1>
 
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
@@ -381,10 +379,10 @@ export function ReadingPage() {
                   setParam("spread", s.id, true);
                 }}
                 className={`flex shrink-0 flex-col items-center justify-end gap-2 rounded-2xl px-3.5 pb-2 pt-3 text-sm font-semibold transition-colors ${
-                  active ? "bg-bone text-panel" : "hover:bg-bone/10"
+                  active ? "text-accent" : "text-muted hover:text-bone"
                 }`}
               >
-                <span className="flex h-10 items-center text-bone">
+                <span className="flex h-10 items-center">
                   <SpreadPicture
                     id={s.id}
                     className={s.id === "celtic" || s.id === "house" ? "h-10 w-auto" : "h-7 w-auto"}
@@ -427,7 +425,7 @@ export function ReadingPage() {
               {optionsOpen ? <CloseIcon /> : <OptionsIcon />}
             </button>
             {optionsOpen ? (
-              <div className="absolute right-0 top-full z-30 mt-2 w-[min(340px,calc(100vw-32px))] space-y-5 rounded-[20px] border border-line bg-panel p-5 shadow-[0_24px_60px_-20px_rgb(40_28_10/0.5)]">
+              <div className="absolute right-0 top-full z-30 mt-2 w-[min(340px,calc(100vw-32px))] space-y-5 rounded-[20px] border border-line bg-panel p-5 shadow-[0_24px_60px_-20px_rgb(18_17_20/0.5)]">
                 <label className="block">
                   <span className="font-semibold">Your question</span>
                   <input
@@ -527,12 +525,12 @@ export function ReadingPage() {
         <p className="mt-8 text-center font-display text-2xl sm:text-3xl">{question.trim()}</p>
       ) : null}
 
-      <div
-        className={`mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-14 ${
-          current === null ? "items-center" : "items-start"
-        }`}
-      >
-        <div className="lg:sticky lg:top-6">
+      </div>
+
+      <div className="mt-6 grid lg:min-h-[max(460px,calc(100dvh-270px))] lg:grid-cols-[minmax(0,1.45fr)_minmax(400px,1fr)]">
+        <div>
+          <div className="flex items-center justify-center px-4 py-10 sm:px-8 lg:sticky lg:top-0 lg:min-h-[max(460px,calc(100dvh-270px))]">
+          <div className="w-full">
           <SpreadTable
             key={dealKey}
             spreadId={spreadId}
@@ -541,8 +539,15 @@ export function ReadingPage() {
             current={current}
             onSelect={selectCard}
           />
+          </div>
+          </div>
         </div>
-        <div ref={panelRef} className="scroll-mt-5">
+        <div
+          ref={panelRef}
+          className={`scroll-mt-5 px-5 py-10 sm:px-10 lg:py-14 xl:px-16 ${
+            current === null ? "flex flex-col justify-center" : ""
+          }`}
+        >
           <ReadingPanel
             drawn={current != null ? (slots[current] ?? undefined) : undefined}
             total={totalCards}
@@ -567,6 +572,7 @@ export function ReadingPage() {
         </div>
       </div>
 
+      <div className="mx-auto w-full max-w-[1400px] px-4 sm:px-8">
       {allRevealed ? (
         <section aria-label="All together" className="obsidian-panel mt-14 p-6 sm:p-9">
           {totalCards > 1 ? (
@@ -731,6 +737,8 @@ export function ReadingPage() {
           </ul>
         </section>
       ) : null}
+
+      </div>
 
       {picking !== null ? (
         <CardPicker

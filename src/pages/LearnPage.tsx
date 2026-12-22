@@ -18,11 +18,11 @@ const MINOR_FAN = pick([
   "ten-of-cups",
 ]);
 
-const SUITS: Array<{ suit: TarotSuit; name: string; element: string; about: string; art: string; color: string }> = [
-  { suit: "wands", name: "Wands", element: "Fire", about: "Energy, passion, getting started", art: "ace-of-wands", color: "#f0b594" },
-  { suit: "cups", name: "Cups", element: "Water", about: "Love, feelings, friendship", art: "ace-of-cups", color: "#a9cdd6" },
-  { suit: "swords", name: "Swords", element: "Air", about: "Thoughts, words, hard choices", art: "ace-of-swords", color: "#cdd3d2" },
-  { suit: "pentacles", name: "Pentacles", element: "Earth", about: "Work, money, home, health", art: "ace-of-pentacles", color: "#c9d39c" },
+const SUITS: Array<{ suit: TarotSuit; name: string; element: string; about: string; art: string }> = [
+  { suit: "wands", name: "Wands", element: "Fire", about: "Energy, passion, getting started", art: "ace-of-wands" },
+  { suit: "cups", name: "Cups", element: "Water", about: "Love, feelings, friendship", art: "ace-of-cups" },
+  { suit: "swords", name: "Swords", element: "Air", about: "Thoughts, words, hard choices", art: "ace-of-swords" },
+  { suit: "pentacles", name: "Pentacles", element: "Earth", about: "Work, money, home, health", art: "ace-of-pentacles" },
 ];
 
 const NUMBERS: Array<[slug: string, word: string]> = [
@@ -73,7 +73,7 @@ function Fan({ cards }: { cards: TarotCard[] }) {
   );
 }
 
-const H2 = "font-display text-[clamp(1.9rem,4vw,3rem)] leading-[1.05]";
+const H2 = "font-display text-[clamp(2rem,3.4vw,3rem)] leading-none tracking-[-0.01em]";
 
 export function LearnPage() {
   useEffect(() => {
@@ -85,10 +85,10 @@ export function LearnPage() {
       <LearnNav />
       <div className="mx-auto w-full max-w-[1400px] space-y-20 px-4 pb-24 pt-8 sm:space-y-28 sm:px-8">
         <section>
-          <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">
+          <h1 className="font-display text-[clamp(2.75rem,5vw,5rem)] leading-none tracking-[-0.02em]">
             78 cards, two families
           </h1>
-          <div className="mt-8 grid gap-5 md:grid-cols-2">
+          <div className="mt-10 grid md:grid-cols-2">
             {[
               { to: "/cards?category=major", n: 22, name: "Major Arcana", about: "Life’s big turning points", cards: MAJOR_FAN },
               { to: "/cards?category=minor", n: 56, name: "Minor Arcana", about: "Everyday life", cards: MINOR_FAN },
@@ -96,8 +96,7 @@ export function LearnPage() {
               <Link
                 key={f.name}
                 to={f.to}
-                className="group block overflow-hidden rounded-[28px] px-6 pb-7 pt-4 text-center"
-                style={{ backgroundColor: f.name === "Major Arcana" ? "#e8b93c" : "#a9cdd6" }}
+                className="group block overflow-hidden px-6 pb-8 pt-4 text-center"
               >
                 <div className="transition-transform duration-500 group-hover:-translate-y-2">
                   <Fan cards={f.cards} />
@@ -113,21 +112,20 @@ export function LearnPage() {
 
         <section>
           <h2 className={H2}>Four suits</h2>
-          <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <ul className="mt-10 grid grid-cols-2 lg:grid-cols-4">
             {SUITS.map((s) => {
               const card = getCardBySlug(s.art);
               return card ? (
                 <li key={s.suit}>
                   <Link
                     to={`/cards?category=${s.suit}`}
-                    className="group flex h-full flex-col items-center rounded-[28px] px-4 pb-6 pt-7 text-center"
-                    style={{ backgroundColor: s.color }}
+                    className="group flex h-full flex-col items-center px-4 pb-8 pt-4 text-center"
                   >
                     <span className="block w-[70%] max-w-[180px] transition-transform duration-500 group-hover:-translate-y-2">
                       <CardArt card={card} />
                     </span>
                     <span className="mt-6 flex items-center gap-2 font-display text-2xl sm:text-3xl">
-                      <SuitIcon suit={s.suit} width={28} height={28} />
+                      <SuitIcon suit={s.suit} width={28} height={28} className="text-accent" />
                       {s.name}
                     </span>
                     <span className="mt-1 font-semibold">{s.element}</span>
@@ -220,7 +218,7 @@ export function LearnPage() {
               <li key={m.to}>
                 <Link
                   to={m.to}
-                  className="group flex h-full items-center gap-5 overflow-hidden rounded-[28px] border border-line bg-panel px-6 pt-6"
+                  className="group flex h-full items-center gap-5 overflow-hidden border-t border-line pt-6"
                 >
                   <span className="flex-1 pb-6">
                     <span className="flex items-center gap-2 font-display text-3xl">

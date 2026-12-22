@@ -1,3 +1,4 @@
+import { PageTitle } from "../components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CardArt } from "../components/CardArt";
@@ -173,15 +174,12 @@ export function ComparePage() {
   }, [cards.length]);
 
   return (
+    <>
+    <PageTitle title="Compare" about={`Up to ${MAX_CARDS} cards, side by side.`} />
     <article className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-8 sm:px-8">
       {/* Header & Inline Card Picker */}
       <header className="mb-10 space-y-6 pb-2">
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="space-y-2">
-            <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">Compare cards</h1>
-            <p className="text-lg">Up to {MAX_CARDS}, side by side.</p>
-          </div>
-
           {cards.length > 0 ? (
             <button
               type="button"
@@ -563,5 +561,6 @@ export function ComparePage() {
         </div>
       )}
     </article>
+    </>
   );
 }

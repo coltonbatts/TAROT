@@ -15,7 +15,7 @@ export function CardMeaning({ card, orientation }: CardMeaningProps) {
   return (
     <div className="max-w-[34rem] text-left">
       {words.length ? (
-        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-lg font-semibold" aria-label="Keywords">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1 text-lg font-semibold text-accent" aria-label="Keywords">
           {words.map((w) => (
             <li key={w}>{w}</li>
           ))}

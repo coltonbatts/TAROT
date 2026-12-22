@@ -1,3 +1,4 @@
+import { PageTitle } from "../components/PageTitle";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CardArt } from "../components/CardArt";
@@ -241,18 +242,17 @@ export function AtlasPage() {
   }, [selectedNode]);
 
   return (
+    <>
+    <PageTitle
+      title={mode === "constellation" ? "How the cards connect" : "Tree of Life"}
+      about={
+        mode === "constellation"
+          ? "Tap a card to see its friends and opposites."
+          : "Tap a path for its Major card, or a circle for its four Minor cards."
+      }
+    />
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-8 sm:px-8">
-      <header className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">
-            {mode === "constellation" ? "How the cards connect" : "Tree of Life"}
-          </h1>
-          <p className="mt-3 text-lg">
-            {mode === "constellation"
-              ? "Tap a card to see its friends and opposites."
-              : "Tap a path for its Major card, or a circle for its four Minor cards."}
-          </p>
-        </div>
+      <div className="mb-8">
         <div
           className="inline-flex self-start rounded-full border border-bone/30 p-1 lg:self-auto"
           role="group"
@@ -277,7 +277,7 @@ export function AtlasPage() {
             </button>
           ))}
         </div>
-      </header>
+      </div>
 
       <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_390px]">
         {/* Left: Interactive Spatial Visualization */}
@@ -339,8 +339,8 @@ export function AtlasPage() {
                 >
                   <defs>
                     <radialGradient id="atlasCenterGlow" cx="50%" cy="50%" r="50%">
-                      <stop offset="0%" stopColor="rgba(232,185,60,0.35)" />
-                      <stop offset="65%" stopColor="rgba(232,185,60,0.06)" />
+                      <stop offset="0%" stopColor="rgba(18,17,20,0.05)" />
+                      <stop offset="65%" stopColor="rgba(18,17,20,0.01)" />
                       <stop offset="100%" stopColor="transparent" />
                     </radialGradient>
                   </defs>
@@ -353,7 +353,7 @@ export function AtlasPage() {
                     cy={CY}
                     r={175}
                     fill="none"
-                    stroke="rgba(23,24,28,0.12)"
+                    stroke="rgba(18,17,20,0.12)"
                     strokeWidth="1"
                   />
                   <circle
@@ -361,7 +361,7 @@ export function AtlasPage() {
                     cy={CY}
                     r={278}
                     fill="none"
-                    stroke="rgba(23,24,28,0.1)"
+                    stroke="rgba(18,17,20,0.1)"
                     strokeDasharray="3 6"
                     strokeWidth="1"
                   />
@@ -370,7 +370,7 @@ export function AtlasPage() {
                     cy={CY}
                     r={348}
                     fill="none"
-                    stroke="rgba(23,24,28,0.1)"
+                    stroke="rgba(18,17,20,0.1)"
                     strokeWidth="1"
                   />
 
@@ -412,10 +412,10 @@ export function AtlasPage() {
                   {focusRelations.edges.map(({ target, kind }) => {
                     const stroke =
                       kind === "similar"
-                        ? "#1b5877"
+                        ? "#8a1230"
                         : kind === "contrasting"
-                          ? "#b5341f"
-                          : "rgba(23,24,28,0.45)";
+                          ? "#121114"
+                          : "rgba(18,17,20,0.45)";
                     // Curve softly toward center
                     const qx = (focusNode.x + target.x) * 0.35 + CX * 0.3;
                     const qy = (focusNode.y + target.y) * 0.35 + CY * 0.3;
@@ -438,7 +438,7 @@ export function AtlasPage() {
                       y={CY + 12}
                       textAnchor="middle"
                       className="fill-bone font-display text-[24px]"
-                      style={{ paintOrder: "stroke", stroke: "#fffaf0", strokeWidth: 8, strokeLinejoin: "round" }}
+                      style={{ paintOrder: "stroke", stroke: "#ffffff", strokeWidth: 8, strokeLinejoin: "round" }}
                     >
                       {focusNode.card.name}
                     </text>
@@ -501,7 +501,7 @@ export function AtlasPage() {
                           width={w + 4}
                           height={h + 4}
                           rx={w * 0.09}
-                          fill={isFocused || isSelected || isConnected ? "#17181c" : "transparent"}
+                          fill={isFocused || isSelected || isConnected ? "#121114" : "transparent"}
                         />
                         <image
                           href={tarotCardThumbnailPath(node.card.imagePath)}
@@ -533,9 +533,9 @@ export function AtlasPage() {
                 aria-label="Interactive Kabbalistic Tree of Life showing 10 Sephiroth and 22 Major Arcana paths"
               >
                 {/* Pillar vertical guides */}
-                <line x1="135" y1="120" x2="135" y2="475" stroke="rgba(23,24,28,0.12)" strokeDasharray="3 5" />
-                <line x1="300" y1="45" x2="300" y2="680" stroke="rgba(23,24,28,0.12)" strokeDasharray="3 5" />
-                <line x1="465" y1="120" x2="465" y2="475" stroke="rgba(23,24,28,0.12)" strokeDasharray="3 5" />
+                <line x1="135" y1="120" x2="135" y2="475" stroke="rgba(18,17,20,0.12)" strokeDasharray="3 5" />
+                <line x1="300" y1="45" x2="300" y2="680" stroke="rgba(18,17,20,0.12)" strokeDasharray="3 5" />
+                <line x1="465" y1="120" x2="465" y2="475" stroke="rgba(18,17,20,0.12)" strokeDasharray="3 5" />
 
                 {/* 22 Major Arcana Paths */}
                 {TREE_PATHS.map((path) => {
@@ -580,10 +580,10 @@ export function AtlasPage() {
                         y2={sB.y}
                         stroke={
                           isActive
-                            ? "#1b5877"
+                            ? "#8a1230"
                             : isConnectedToSeph
-                              ? "#1b5877"
-                              : "rgba(23,24,28,0.25)"
+                              ? "#8a1230"
+                              : "rgba(18,17,20,0.25)"
                         }
                         strokeWidth={isActive ? 3.2 : isConnectedToSeph ? 2 : 1.3}
                       />
@@ -592,8 +592,8 @@ export function AtlasPage() {
                         cx={midX}
                         cy={midY}
                         r={isActive ? 15 : 12.5}
-                        fill={isActive ? "#1b5877" : "#fffaf0"}
-                        stroke={isActive ? "#1b5877" : "rgba(23,24,28,0.35)"}
+                        fill={isActive ? "#8a1230" : "#ffffff"}
+                        stroke={isActive ? "#8a1230" : "rgba(18,17,20,0.35)"}
                         strokeWidth="1"
                       />
                       <text
@@ -632,15 +632,15 @@ export function AtlasPage() {
                         <circle
                           r={44}
                           fill="none"
-                          stroke="#1b5877"
+                          stroke="#8a1230"
                           strokeOpacity={active ? 0.75 : 0.4}
                           strokeWidth="1.2"
                         />
                       ) : null}
                       <circle
                         r={37}
-                        fill={active ? "#e8b93c" : "#fffaf0"}
-                        stroke={active || linkedByPath ? "#1b5877" : "rgba(23,24,28,0.5)"}
+                        fill={active ? "#f4f3f5" : "#ffffff"}
+                        stroke={active || linkedByPath ? "#8a1230" : "rgba(18,17,20,0.5)"}
                         strokeWidth={active ? 2 : 1.3}
                       />
                       <text
@@ -872,5 +872,6 @@ export function AtlasPage() {
         </aside>
       </div>
     </div>
+    </>
   );
 }

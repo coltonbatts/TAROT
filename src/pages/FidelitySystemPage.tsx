@@ -1,3 +1,4 @@
+import { PageTitle } from "../components/PageTitle";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -203,10 +204,10 @@ export function FidelitySystemPage() {
   const footnote = trim(fidelitySystem.notes);
 
   return (
+    <>
+    <PageTitle title="Study" about="Where the meanings come from, with sources." />
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-28 pt-8 sm:px-8">
       <header className="mb-12 space-y-4">
-        <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">Study</h1>
-        <p className="max-w-xl text-lg">Where the meanings come from, with sources.</p>
         <Link to="/atlas?mode=tree" className="btn">
           Explore the Tree of Life
         </Link>
@@ -664,5 +665,6 @@ export function FidelitySystemPage() {
         </article>
       </div>
     </div>
+    </>
   );
 }

@@ -208,7 +208,7 @@ export function CardStage({
   return (
     <figure
       className={[
-        "card-stage-root relative flex w-[min(76vw,calc((100dvh-190px)*0.585),500px)] min-w-[230px] flex-col items-center",
+        "card-stage-root relative flex w-[min(64vw,calc((100dvh-190px)*0.585),500px)] min-w-[220px] lg:w-[min(36vw,calc((100dvh-260px)*0.585),500px)] flex-col items-center",
         className ?? "",
       ].join(" ")}
     >
@@ -290,7 +290,7 @@ export function CardStage({
           {loupeEnabled && loupePos.visible ? (
             <div
               aria-hidden
-              className="pointer-events-none absolute z-30 h-44 w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-4 border-panel bg-void shadow-[0_18px_40px_-10px_rgb(40_28_10/0.6)]"
+              className="pointer-events-none absolute z-30 h-44 w-44 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-4 border-panel bg-void shadow-[0_18px_40px_-10px_rgb(18_17_20/0.6)]"
               style={{
                 left: `${loupePos.x}%`,
                 top: `${loupePos.y}%`,

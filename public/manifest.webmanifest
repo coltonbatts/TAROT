@@ -4,8 +4,8 @@
   "description": "Turn over your card for today, do a reading, and get to know all 78 tarot cards.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f7f0e1",
-  "theme_color": "#f7f0e1",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "icons": [
     {
       "src": "/art/icon-192.png",

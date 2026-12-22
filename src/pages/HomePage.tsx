@@ -10,7 +10,6 @@ import { getCardBySlug, type TarotCard, type TarotOrientation } from "../lib/tar
 import { dailyCard, useToday } from "../lib/ui/daily";
 import { addToJournal, loadJournal, persistJournal, savedToday } from "../lib/ui/journal";
 import { formatOwnCards, parseOwnCards } from "../lib/ui/ownCards";
-import { useWash } from "../lib/ui/useWash";
 
 const DAILY_KEY = "magpie.daily.v1";
 
@@ -57,7 +56,6 @@ export function HomePage() {
   // Remember which day was turned, so a new day always starts face down.
   const [openDay, setOpenDay] = useState(() => (turnedOn(day) ? day : null));
   const open = own !== null || openDay === day;
-  useWash(open ? card.slug : null);
 
   useEffect(() => {
     document.title = "Magpie’s Tarot";
@@ -114,27 +112,14 @@ export function HomePage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-x-clip">
-      <section className="flex flex-1 flex-col items-center justify-center px-5 pb-8 pt-5">
-        <h1
-          className={`text-center font-display leading-[1.05] transition-all duration-700 ${
-            open ? "text-2xl" : "text-[clamp(2.25rem,5vw,3.75rem)]"
-          }`}
-        >
-          {own ? "Your card" : "Your card for today"}
-        </h1>
-
-        <div
-          className={`mt-6 flex w-full max-w-5xl flex-col items-center md:mt-7 md:flex-row md:justify-center ${
-            open ? "gap-7 md:items-start md:gap-12 lg:gap-16" : ""
-          }`}
-        >
-          <div
-            className={`shrink-0 transition-[width] duration-700 ${
-              open
-                ? "w-[min(44vw,220px)] md:sticky md:top-6"
-                : "w-[min(58vw,calc((100dvh-440px)*0.585),300px)] min-w-[180px]"
-            } md:w-[min(calc((100dvh-385px)*0.585),320px)] md:min-w-[230px]`}
-          >
+      <section className="grid flex-1 md:min-h-[calc(100dvh-72px)] md:grid-cols-2">
+        <div>
+          <div className="flex items-center justify-center px-5 py-10 md:sticky md:top-0 md:h-[calc(100dvh-72px)] md:max-h-[1000px] md:py-8">
+            <div
+              className={`transition-[width] duration-700 ${
+                open ? "w-[min(54vw,260px)]" : "w-[min(60vw,calc((100dvh-400px)*0.585))] min-w-[190px]"
+              } md:w-[min(32vw,calc((100dvh-250px)*0.585),420px)]`}
+            >
             <FlipCard
               key={own ? own.card.slug : day}
               card={card}
@@ -151,24 +136,33 @@ export function HomePage() {
               }
               className="transition-transform duration-500 hover:-translate-y-1.5"
             />
+            </div>
           </div>
+        </div>
 
-          <div
-            aria-live="polite"
-            className={`grid transition-[grid-template-columns,grid-template-rows,opacity] duration-700 ${
+        <div
+          className={`flex flex-col px-5 py-9 sm:px-10 md:py-14 lg:px-16 xl:px-24 ${
+            open ? "" : "items-start justify-center"
+          }`}
+        >
+          <h1
+            className={
               open
-                ? "grid-rows-[1fr] opacity-100 md:grid-cols-[1fr]"
-                : "grid-rows-[0fr] opacity-0 md:grid-cols-[0fr]"
-            }`}
+                ? "text-lg font-semibold"
+                : "font-display text-[clamp(2.75rem,5vw,5rem)] leading-none tracking-[-0.02em]"
+            }
           >
-            <div className="min-h-0 min-w-0 overflow-hidden">
+            {own ? "Your card" : "Your card for today"}
+          </h1>
+
+          <div aria-live="polite">
               {open ? (
-                <div className="px-1 pb-1 md:w-[min(480px,48vw)]">
-                  <h2 className="text-center font-display text-[clamp(2.5rem,5.5vw,4.25rem)] leading-[1.02] md:text-left">
+                <div className="animate-fade-up">
+                  <h2 className="mt-3 font-display text-[clamp(2.75rem,4.8vw,4.75rem)] leading-none tracking-[-0.02em]">
                     {card.name}
                   </h2>
                   {own ? (
-                    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 md:justify-start">
+                    <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2">
                       <OrientationToggle
                         value={orientation}
                         onChange={(way) => {
@@ -185,7 +179,7 @@ export function HomePage() {
                       </button>
                     </div>
                   ) : (
-                    <div className="mt-4 text-center md:text-left">
+                    <div className="mt-6">
                       <button
                         type="button"
                         onClick={() => setPicking(true)}
@@ -195,7 +189,7 @@ export function HomePage() {
                       </button>
                     </div>
                   )}
-                  <div className="mt-5">
+                  <div className="mt-8">
                     <CardMeaning card={card} orientation={orientation} />
                   </div>
                   <div className="mt-7 flex flex-wrap gap-3">
@@ -229,24 +223,25 @@ export function HomePage() {
                   ) : null}
                 </div>
               ) : null}
-            </div>
           </div>
-        </div>
 
-        {!open ? (
-          <div className="mt-5 flex flex-col items-center gap-3">
-            <p className="text-lg font-medium">Tap the card to turn it over</p>
-            <button type="button" onClick={() => setPicking(true)} className="btn btn-ink">
-              Use my own card
-            </button>
-          </div>
-        ) : null}
+          {!open ? (
+            <div className="mt-9 flex flex-wrap gap-3">
+              <button type="button" onClick={flip} className="btn btn-accent">
+                Turn it over
+              </button>
+              <button type="button" onClick={() => setPicking(true)} className="btn">
+                Use my own card
+              </button>
+            </div>
+          ) : null}
+        </div>
       </section>
 
       <Link
         to="/cards"
         aria-label="See all 78 cards"
-        className="group relative block h-[120px] w-full shrink-0 overflow-hidden md:h-[150px]"
+        className="group relative mt-10 block h-[130px] w-full shrink-0 overflow-hidden md:mt-16 md:h-[180px]"
       >
         {FAN.map((c, i) => {
           const turn = i - (FAN.length - 1) / 2;

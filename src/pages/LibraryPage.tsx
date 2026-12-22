@@ -1,3 +1,4 @@
+import { PageTitle } from "../components/PageTitle";
 import { useDeferredValue, useEffect, useMemo, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CardArt } from "../components/CardArt";
@@ -86,8 +87,15 @@ export function LibraryPage() {
   const search = searchParams.toString();
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-4 sm:px-8">
-      <h1 className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-none">The cards</h1>
+    <>
+    <PageTitle
+      title={
+        category === "minor"
+          ? "Minor Arcana"
+          : FILTERS.find((f) => f.id === category)?.heading || "The cards"
+      }
+    />
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 sm:px-8">
 
       <div className="mt-6 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div
@@ -104,7 +112,7 @@ export function LibraryPage() {
                 aria-pressed={active}
                 onClick={() => setParam("category", f.id === "all" ? "" : f.id)}
                 className={`flex min-w-[74px] shrink-0 flex-col items-center gap-1 rounded-2xl px-2.5 py-2.5 text-sm font-semibold transition-colors ${
-                  active ? "bg-bone text-panel" : "hover:bg-bone/10"
+                  active ? "text-accent" : "text-muted hover:text-bone"
                 }`}
               >
                 <SuitIcon suit={f.id === "all" ? "all" : (f.id as "major")} width={28} height={28} />
@@ -134,8 +142,8 @@ export function LibraryPage() {
 
       {grouped ? (
         FILTERS.slice(1).map((f) => (
-          <section key={f.id} aria-label={f.heading} className="mt-12">
-            <h2 className="mb-5 flex items-center gap-3 font-display text-2xl sm:text-3xl">
+          <section key={f.id} aria-label={f.heading} className="mt-16">
+            <h2 className="mb-7 flex items-center gap-3 font-display text-2xl sm:text-4xl">
               <SuitIcon suit={f.id as "major"} width={28} height={28} />
               {f.heading}
             </h2>
@@ -156,5 +164,6 @@ export function LibraryPage() {
         </div>
       )}
     </div>
+    </>
   );
 }

@@ -57,7 +57,7 @@ export function CardPicker({ label, used, onPick, onClose }: CardPickerProps) {
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="m-0 h-dvh max-h-none w-screen max-w-none bg-panel p-0 text-bone backdrop:bg-bone/50 sm:m-auto sm:h-[86dvh] sm:w-[min(920px,92vw)] sm:rounded-[20px]"
+      className="m-0 h-dvh max-h-none w-screen max-w-none bg-panel p-0 text-bone backdrop:bg-black/55 sm:m-auto sm:h-[86dvh] sm:w-[min(920px,92vw)] sm:rounded-[20px]"
     >
       <div className="flex h-full flex-col">
         <div className="shrink-0 border-b border-line px-4 pb-3 pt-4 sm:px-7 sm:pt-6">

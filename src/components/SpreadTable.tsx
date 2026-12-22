@@ -31,7 +31,7 @@ export function SpreadTable({ spreadId, drawn, turned, current, onSelect }: Spre
   const { width, height, spots } = layout;
   const labelled = spreadId !== "celtic";
   // Keep the whole spread on screen, but never let one card get absurdly large.
-  const maxWidth = `min(100%, calc(max(100dvh - ${labelled ? 330 : 190}px, ${labelled ? 400 : 660}px) * ${(width / height).toFixed(4)}), ${Math.round(width * 280)}px)`;
+  const maxWidth = `min(100%, calc(max(100dvh - ${labelled ? 400 : 350}px, ${labelled ? 360 : 640}px) * ${(width / height).toFixed(4)}), ${Math.round(width * 280)}px)`;
 
   return (
     <section aria-label="Your cards" className={labelled ? "pb-10" : ""}>
@@ -62,7 +62,7 @@ export function SpreadTable({ spreadId, drawn, turned, current, onSelect }: Spre
               <div className={spot.turned ? "rotate-90" : ""}>
                 <div
                   className={`rounded-[5%/2.925%] transition-[transform,box-shadow] duration-300 ${
-                    current === i ? "shadow-[0_0_0_3px_#17181c]" : "hover:-translate-y-1.5"
+                    current === i ? "shadow-[0_0_0_2px_#ffffff,0_0_0_4px_#8a1230]" : "hover:-translate-y-1.5"
                   }`}
                 >
                   {d ? (
@@ -84,7 +84,7 @@ export function SpreadTable({ spreadId, drawn, turned, current, onSelect }: Spre
                       type="button"
                       onClick={() => onSelect(i)}
                       aria-label={`${label}: add your card`}
-                      className={`flex aspect-card w-full justify-center rounded-[5%/2.925%] border-2 border-dashed border-bone/45 bg-panel font-display transition-colors hover:border-bone hover:bg-inset ${
+                      className={`flex aspect-card w-full justify-center rounded-[5%/2.925%] border border-line-strong font-display font-light text-muted transition-colors hover:border-accent hover:text-accent ${
                         labelled
                           ? "items-center text-5xl"
                           : "items-start pt-[8%] text-xl sm:text-2xl"

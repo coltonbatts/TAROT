@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { CardReferenceBody } from "../components/CardReferenceBody";
 import { soundscape } from "../lib/audio/soundscape";
 import { ArrowIcon } from "../components/Icons";
-import { useWash } from "../lib/ui/useWash";
 import { getCardBySlug, tarotCards } from "../lib/tarot";
 
 export function CardDetailPage() {
@@ -36,8 +35,6 @@ export function CardDetailPage() {
   useEffect(() => {
     document.title = card ? `${card.name} · Magpie’s Tarot` : "Card not found · Magpie’s Tarot";
   }, [card]);
-
-  useWash(card?.slug);
 
   // Reset loupe when changing cards
   useEffect(() => {
@@ -105,54 +102,57 @@ export function CardDetailPage() {
 
   const search = librarySearch ? `?${librarySearch}` : "";
 
-  return (
-    <article className="mx-auto w-full max-w-[1280px] px-4 pb-24 sm:px-8">
-      <nav aria-label="Browse cards" className="mb-4 flex items-center justify-between lg:mb-6">
-        <Link to={backToLibrary} className="inline-flex min-h-11 items-center gap-2 font-semibold hover:underline">
-          <ArrowIcon back width={20} height={20} />
-          All cards
-        </Link>
-        {prevCard && nextCard ? (
-          <div className="flex gap-1">
-            <Link
-              to={{ pathname: `/cards/${prevCard.slug}`, search }}
-              aria-label={`Previous card: ${prevCard.name}`}
-              title={prevCard.name}
-              className="icon-btn"
-            >
-              <ArrowIcon back />
-            </Link>
-            <Link
-              to={{ pathname: `/cards/${nextCard.slug}`, search }}
-              aria-label={`Next card: ${nextCard.name}`}
-              title={nextCard.name}
-              className="icon-btn"
-            >
-              <ArrowIcon />
-            </Link>
-          </div>
-        ) : null}
-      </nav>
+  const browse = (
+    <nav aria-label="Browse cards" className="flex w-full items-center justify-between">
+      <Link to={backToLibrary} className="inline-flex min-h-11 items-center gap-2 font-semibold hover:underline">
+        <ArrowIcon back width={20} height={20} />
+        All cards
+      </Link>
+      {prevCard && nextCard ? (
+        <div className="flex gap-1">
+          <Link
+            to={{ pathname: `/cards/${prevCard.slug}`, search }}
+            aria-label={`Previous card: ${prevCard.name}`}
+            title={prevCard.name}
+            className="icon-btn"
+          >
+            <ArrowIcon back />
+          </Link>
+          <Link
+            to={{ pathname: `/cards/${nextCard.slug}`, search }}
+            aria-label={`Next card: ${nextCard.name}`}
+            title={nextCard.name}
+            className="icon-btn"
+          >
+            <ArrowIcon />
+          </Link>
+        </div>
+      ) : null}
+    </nav>
+  );
 
+  return (
+    <article className="w-full flex-1">
       <CardReferenceBody
         card={card}
         backSearch={librarySearch}
+        browse={browse}
         syncOrientationInUrl
         loupeEnabled={loupeEnabled}
         onToggleLoupe={() => {
           soundscape.playTick();
           setLoupeEnabled((v) => !v);
         }}
-      />
-
-      <div className="mt-12 flex flex-wrap gap-2.5 lg:justify-end">
-        <Link to={`/compare?c=${encodeURIComponent(card.slug)}`} className="btn">
-          Compare this card
-        </Link>
-        <Link to={`/atlas?card=${encodeURIComponent(card.slug)}`} className="btn">
-          Find it in the Atlas
-        </Link>
-      </div>
+      >
+        <div className="mt-10 flex flex-wrap gap-2.5">
+          <Link to={`/compare?c=${encodeURIComponent(card.slug)}`} className="btn">
+            Compare this card
+          </Link>
+          <Link to={`/atlas?card=${encodeURIComponent(card.slug)}`} className="btn">
+            Find it in the Atlas
+          </Link>
+        </div>
+      </CardReferenceBody>
     </article>
   );
 }
